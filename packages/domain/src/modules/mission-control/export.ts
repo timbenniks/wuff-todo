@@ -7,7 +7,7 @@ import {
 } from "@wuff/contracts/modules/mission-control/pilot";
 import type { ApprovedExport } from "./review";
 
-const sourceByteLimit = 32 * 1024 * 1024;
+export const artworkSourceByteLimit = 32 * 1024 * 1024;
 const imageOptions = {
   limitInputPixels: 40_000_000,
   failOn: "warning",
@@ -46,7 +46,7 @@ export async function exportApprovedArtwork(
   }
   if (
     !source.byteLength ||
-    source.byteLength > sourceByteLimit ||
+    source.byteLength > artworkSourceByteLimit ||
     digest(source) !== approval.sourceDigest
   ) {
     throw new AppError(

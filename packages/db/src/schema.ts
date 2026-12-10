@@ -4,3 +4,5 @@ export * from "./modules/todo/schema";
 export * from "./modules/totake/schema";
 
 export * from "./modules/notes/schema";
+
+export * from "./modules/mission-control/schema";

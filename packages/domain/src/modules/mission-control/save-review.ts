@@ -5,7 +5,7 @@ import { batchReviewCommand } from "@wuff/contracts/modules/mission-control/pilo
 import { planBatchReview, type BatchSnapshot } from "./review";
 
 type ReviewPlan = ReturnType<typeof planBatchReview>;
-type ReviewResult = {
+export type ReviewResult = {
   revision: number;
   decisions: Array<{
     versionId: string;
@@ -29,6 +29,7 @@ export interface BatchReviewTransaction {
     batch: BatchSnapshot,
     plan: ReviewPlan,
     nextRevision: number,
+    operationId: string,
   ): Promise<void>;
   insertReceipt(
     actorId: string,
@@ -84,7 +85,8 @@ export async function saveBatchReview(
       })),
       queuedApprovalIds: plan.exports.map(({ approvalId }) => approvalId),
     };
-    if (plan.updates.length) await tx.applyReview(batch, plan, revision);
+    if (plan.updates.length)
+      await tx.applyReview(batch, plan, revision, command.operationId);
     await tx.insertReceipt(actorId, command.operationId, {
       fingerprint,
       result,

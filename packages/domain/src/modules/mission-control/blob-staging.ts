@@ -1,10 +1,11 @@
+import { z } from "zod";
 import { get, head, list, put } from "@vercel/blob";
 import { AppError } from "@wuff/contracts";
 import {
   artworkDigest,
   exportPath,
 } from "@wuff/contracts/modules/mission-control/pilot";
-import type { ExportStaging } from "./export";
+import { artworkSourceByteLimit, type ExportStaging } from "./export";
 
 type BlobTransport = {
   put: (
@@ -46,10 +47,9 @@ function storeForToken(token: string | undefined) {
   return /^vercel_blob_rw_([a-z0-9]+)_[^\s]+$/i.exec(token ?? "")?.[1];
 }
 
-export function createPilotBlobStaging(
-  config: { storeId: string; token: string },
-  blob: BlobTransport = { get, head, list, put },
-): ExportStaging {
+type PilotBlobConfig = { storeId: string; token: string };
+
+function pilotBlobCredentials(config: PilotBlobConfig) {
   const storeId = storeForToken(config.token);
   const sharedStoreId = process.env.BLOB_STORE_ID?.replace(/^store_/, "");
   const sharedTokenStore = storeForToken(process.env.BLOB_READ_WRITE_TOKEN);
@@ -65,8 +65,14 @@ export function createPilotBlobStaging(
       503,
     );
   }
-  const credentials = { token: config.token };
+  return { token: config.token };
+}
 
+export function createPilotBlobStaging(
+  config: PilotBlobConfig,
+  blob: BlobTransport = { get, head, list, put },
+): ExportStaging {
+  const credentials = pilotBlobCredentials(config);
   return {
     async putIfAbsent(approvalId, path, data) {
       const pathname = approvalPrefix(approvalId) + exportPath.parse(path);
@@ -123,33 +129,85 @@ export function createPilotBlobStaging(
           "A staged export did not match the rendered bytes.",
         );
       }
-      const bytes = new Uint8Array(expectedBytes);
-      const reader = result.stream.getReader();
-      let offset = 0;
-      try {
-        for (;;) {
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          if (offset + chunk.value.byteLength > expectedBytes) {
-            await reader.cancel().catch(() => {});
-            throw new AppError(
-              "export_digest_mismatch",
-              "A staged export did not match the rendered bytes.",
-            );
-          }
-          bytes.set(chunk.value, offset);
-          offset += chunk.value.byteLength;
-        }
-      } finally {
-        reader.releaseLock();
-      }
-      if (offset !== expectedBytes) {
+      return readExactBytes(
+        result.stream,
+        expectedBytes,
+        "export_digest_mismatch",
+      );
+    },
+  };
+}
+
+async function readExactBytes(
+  stream: ReadableStream<Uint8Array>,
+  size: number,
+  code: string,
+) {
+  const bytes = new Uint8Array(size);
+  const reader = stream.getReader();
+  let offset = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      if (offset + chunk.value.byteLength > size) {
+        await reader.cancel().catch(() => {});
         throw new AppError(
-          "export_digest_mismatch",
-          "A staged export did not match the rendered bytes.",
+          code,
+          "The stored bytes did not match their recorded size.",
         );
       }
-      return bytes;
-    },
+      bytes.set(chunk.value, offset);
+      offset += chunk.value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (offset !== size) {
+    throw new AppError(
+      code,
+      "The stored bytes did not match their recorded size.",
+    );
+  }
+  return bytes;
+}
+
+export function createPilotSourceReader(
+  config: PilotBlobConfig,
+  fetchBlob: BlobTransport["get"] = get,
+) {
+  const credentials = pilotBlobCredentials(config);
+  return async (versionId: string, storedPath: string) => {
+    const path = `mission-control/sources/${z.uuid().parse(versionId)}`;
+    if (path !== storedPath)
+      throw new AppError(
+        "source_mismatch",
+        "The registered source path does not match the artwork version.",
+      );
+    const result = await fetchBlob(path, {
+      ...credentials,
+      access: "private",
+      useCache: false,
+    });
+    if (!result || result.statusCode !== 200) {
+      throw new AppError(
+        "source_unavailable",
+        "The registered artwork source could not be read.",
+      );
+    }
+    const { pathname, size } = result.blob;
+    if (
+      pathname !== path ||
+      !Number.isInteger(size) ||
+      size <= 0 ||
+      size > artworkSourceByteLimit
+    ) {
+      await result.stream.cancel().catch(() => {});
+      throw new AppError(
+        "source_mismatch",
+        "The registered artwork source metadata is invalid.",
+      );
+    }
+    return readExactBytes(result.stream, size, "source_mismatch");
   };
 }
