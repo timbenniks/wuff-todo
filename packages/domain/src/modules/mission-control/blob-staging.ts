@@ -1,0 +1,155 @@
+import { get, head, list, put } from "@vercel/blob";
+import { AppError } from "@wuff/contracts";
+import {
+  artworkDigest,
+  exportPath,
+} from "@wuff/contracts/modules/mission-control/pilot";
+import type { ExportStaging } from "./export";
+
+type BlobTransport = {
+  put: (
+    path: string,
+    data: Buffer,
+    options: {
+      token: string;
+      access: "private";
+      addRandomSuffix: false;
+      allowOverwrite: false;
+      contentType: "image/png";
+    },
+  ) => Promise<unknown>;
+  head: (path: string, options: { token: string }) => Promise<{ size: number }>;
+  list: (options: {
+    token: string;
+    prefix: string;
+    limit: number;
+  }) => Promise<{ hasMore: boolean; blobs: Array<{ pathname: string }> }>;
+  get: (
+    path: string,
+    options: { token: string; access: "private"; useCache: false },
+  ) => Promise<
+    | { statusCode: 304 }
+    | {
+        statusCode: 200;
+        stream: ReadableStream<Uint8Array>;
+        blob: { pathname: string; size: number };
+      }
+    | null
+  >;
+};
+
+function approvalPrefix(approvalId: string) {
+  return `mission-control/exports/${artworkDigest.parse(approvalId)}/`;
+}
+
+function storeForToken(token: string | undefined) {
+  return /^vercel_blob_rw_([a-z0-9]+)_[^\s]+$/i.exec(token ?? "")?.[1];
+}
+
+export function createPilotBlobStaging(
+  config: { storeId: string; token: string },
+  blob: BlobTransport = { get, head, list, put },
+): ExportStaging {
+  const storeId = storeForToken(config.token);
+  const sharedStoreId = process.env.BLOB_STORE_ID?.replace(/^store_/, "");
+  const sharedTokenStore = storeForToken(process.env.BLOB_READ_WRITE_TOKEN);
+  if (
+    !storeId ||
+    config.storeId !== `store_${storeId}` ||
+    storeId.toLowerCase() === sharedStoreId?.toLowerCase() ||
+    storeId.toLowerCase() === sharedTokenStore?.toLowerCase()
+  ) {
+    throw new AppError(
+      "pilot_store_unavailable",
+      "Configure a separate private Blob store for Mission Control.",
+      503,
+    );
+  }
+  const credentials = { token: config.token };
+
+  return {
+    async putIfAbsent(approvalId, path, data) {
+      const pathname = approvalPrefix(approvalId) + exportPath.parse(path);
+      try {
+        await blob.put(pathname, Buffer.from(data), {
+          ...credentials,
+          access: "private",
+          addRandomSuffix: false,
+          allowOverwrite: false,
+          contentType: "image/png",
+        });
+      } catch (error) {
+        // An identical retry can reuse a saved object. The worker verifies its bytes afterward.
+        const existing = await blob
+          .head(pathname, credentials)
+          .catch(() => null);
+        if (!existing || existing.size !== data.byteLength) throw error;
+      }
+    },
+    async list(approvalId) {
+      const prefix = approvalPrefix(approvalId);
+      const page = await blob.list({ ...credentials, prefix, limit: 9 });
+      if (
+        page.hasMore ||
+        page.blobs.some(({ pathname }) => !pathname.startsWith(prefix))
+      ) {
+        throw new AppError(
+          "export_file_set_mismatch",
+          "The staged files do not match the export recipe.",
+        );
+      }
+      return page.blobs.map(({ pathname }) => pathname.slice(prefix.length));
+    },
+    async read(approvalId, path, expectedBytes) {
+      const pathname = approvalPrefix(approvalId) + exportPath.parse(path);
+      const result = await blob.get(pathname, {
+        ...credentials,
+        access: "private",
+        useCache: false,
+      });
+      if (!result || result.statusCode !== 200) {
+        throw new AppError(
+          "export_file_missing",
+          "A staged export could not be read.",
+        );
+      }
+      if (
+        result.blob.pathname !== pathname ||
+        result.blob.size !== expectedBytes
+      ) {
+        await result.stream.cancel().catch(() => {});
+        throw new AppError(
+          "export_digest_mismatch",
+          "A staged export did not match the rendered bytes.",
+        );
+      }
+      const bytes = new Uint8Array(expectedBytes);
+      const reader = result.stream.getReader();
+      let offset = 0;
+      try {
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          if (offset + chunk.value.byteLength > expectedBytes) {
+            await reader.cancel().catch(() => {});
+            throw new AppError(
+              "export_digest_mismatch",
+              "A staged export did not match the rendered bytes.",
+            );
+          }
+          bytes.set(chunk.value, offset);
+          offset += chunk.value.byteLength;
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      if (offset !== expectedBytes) {
+        throw new AppError(
+          "export_digest_mismatch",
+          "A staged export did not match the rendered bytes.",
+        );
+      }
+      return bytes;
+    },
+  };
+}
