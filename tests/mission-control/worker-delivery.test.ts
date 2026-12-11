@@ -3,6 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { createPilotSourceReader } from "../../packages/domain/src/modules/mission-control/blob-staging";
 import {
+  dispatchQStashPilotExports,
   pilotWorkerUrl,
   readSignedPilotWake,
 } from "../../packages/domain/src/modules/mission-control/qstash";
@@ -67,9 +68,98 @@ test("pilot delivery checks both signing keys, body and the exact callback URL",
     }),
     { code: "invalid_pilot_delivery" },
   );
-  assert.throws(() => pilotWorkerUrl("https://wuff-todo.vercel.app"), {
-    code: "pilot_origin_unavailable",
-  });
+  for (const origin of [
+    "http://wuff-todo.vercel.app",
+    "https://wuff-todo.vercel.app/",
+    "https://wuff-todo.vercel.app/path",
+  ])
+    assert.throws(() => pilotWorkerUrl(origin), {
+      code: "pilot_origin_unavailable",
+    });
+});
+
+test("pilot runs on the Wuff origin with Wuff's shared QStash credentials", async () => {
+  const saved = {
+    token: process.env.QSTASH_TOKEN,
+    current: process.env.QSTASH_CURRENT_SIGNING_KEY,
+    next: process.env.QSTASH_NEXT_SIGNING_KEY,
+  };
+  const sharedToken = "synthetic-shared-qstash-token";
+  const sharedCurrent = "synthetic-shared-current-key";
+  const sharedNext = "synthetic-shared-next-key";
+  process.env.QSTASH_TOKEN = sharedToken;
+  process.env.QSTASH_CURRENT_SIGNING_KEY = sharedCurrent;
+  process.env.QSTASH_NEXT_SIGNING_KEY = sharedNext;
+  try {
+    const origin = "https://wuff-todo.vercel.app";
+    const url = pilotWorkerUrl(origin);
+    assert.equal(
+      url,
+      "https://wuff-todo.vercel.app/api/internal/mission-control-pilot/exports",
+    );
+    const shared = {
+      origin,
+      currentSigningKey: sharedCurrent,
+      nextSigningKey: sharedNext,
+    };
+    const approvalId = "c".repeat(64);
+    const body = JSON.stringify({ approvalId });
+    assert.deepEqual(
+      await readSignedPilotWake(shared, {
+        body,
+        signature: sign(body, url, shared.currentSigningKey),
+      }),
+      { approvalId },
+    );
+    // A reminder delivery signed with the same keys cannot be replayed here.
+    await assert.rejects(
+      readSignedPilotWake(shared, {
+        body,
+        signature: sign(
+          body,
+          `${origin}/api/internal/reminders`,
+          shared.currentSigningKey,
+        ),
+      }),
+      { code: "invalid_signature" },
+    );
+
+    // The shared token passes configuration and dispatch reaches the outbox.
+    const reached = new Error("outbox reached");
+    await assert.rejects(
+      async () =>
+        dispatchQStashPilotExports(
+          { connect: async () => Promise.reject(reached) },
+          {
+            origin,
+            url: "https://qstash.upstash.io",
+            token: sharedToken,
+          },
+        ),
+      reached,
+    );
+    for (const config of [
+      { origin, url: "https://qstash.upstash.io", token: "" },
+      { origin, url: "https://example.invalid", token: "t" },
+      { origin, url: "http://qstash.upstash.io", token: "t" },
+    ])
+      await assert.rejects(
+        async () =>
+          dispatchQStashPilotExports(
+            { connect: async () => Promise.reject(reached) },
+            config,
+          ),
+        { code: "pilot_queue_unavailable" },
+      );
+  } finally {
+    for (const [key, value] of [
+      ["QSTASH_TOKEN", saved.token],
+      ["QSTASH_CURRENT_SIGNING_KEY", saved.current],
+      ["QSTASH_NEXT_SIGNING_KEY", saved.next],
+    ] as const)
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  }
 });
 
 test("source reader accepts only the version's private path and preserves its bytes", async () => {

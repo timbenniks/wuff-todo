@@ -11,14 +11,10 @@ const wake = z.strictObject({ approvalId: artworkDigest });
 
 export function pilotWorkerUrl(origin: string) {
   const url = new URL(origin);
-  if (
-    origin !== url.origin ||
-    url.protocol !== "https:" ||
-    url.hostname === "wuff-todo.vercel.app"
-  ) {
+  if (origin !== url.origin || url.protocol !== "https:") {
     throw new AppError(
       "pilot_origin_unavailable",
-      "Configure a separate HTTPS origin for Mission Control.",
+      "Configure the HTTPS origin for Mission Control.",
       503,
     );
   }
@@ -34,20 +30,6 @@ export async function readSignedPilotWake(
       "invalid_signature",
       "Pilot delivery signature could not be verified.",
       401,
-    );
-  }
-  const sharedKeys = [
-    process.env.QSTASH_CURRENT_SIGNING_KEY,
-    process.env.QSTASH_NEXT_SIGNING_KEY,
-  ];
-  if (
-    sharedKeys.includes(config.currentSigningKey) ||
-    sharedKeys.includes(config.nextSigningKey)
-  ) {
-    throw new AppError(
-      "pilot_queue_unavailable",
-      "Configure dedicated Mission Control signing keys.",
-      503,
     );
   }
   const url = pilotWorkerUrl(config.origin);
@@ -79,14 +61,13 @@ export function dispatchQStashPilotExports(
   const endpoint = new URL(config.url);
   if (
     !config.token ||
-    config.token === process.env.QSTASH_TOKEN ||
     config.url.replace(/\/$/, "") !== endpoint.origin ||
     endpoint.protocol !== "https:" ||
     !/^qstash(?:-[a-z0-9-]+)?\.upstash\.io$/.test(endpoint.hostname)
   ) {
     throw new AppError(
       "pilot_queue_unavailable",
-      "Configure the dedicated Mission Control queue.",
+      "Configure QStash for the Mission Control queue.",
       503,
     );
   }

@@ -26,10 +26,10 @@ export async function POST(request: Request) {
     const { approvalId } = await readSignedPilotWake(
       {
         origin,
-        currentSigningKey:
-          process.env.MISSION_CONTROL_QSTASH_CURRENT_SIGNING_KEY ?? "",
-        nextSigningKey:
-          process.env.MISSION_CONTROL_QSTASH_NEXT_SIGNING_KEY ?? "",
+        // Mission Control shares Wuff's QStash account; its own queue
+        // (snowy-cabin-pilot) and URL-bound signatures keep deliveries apart.
+        currentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY ?? "",
+        nextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY ?? "",
       },
       {
         signature: request.headers.get("upstash-signature") ?? "",
