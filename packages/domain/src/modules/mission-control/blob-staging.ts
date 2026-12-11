@@ -7,27 +7,28 @@ import {
 } from "@wuff/contracts/modules/mission-control/pilot";
 import { artworkSourceByteLimit, type ExportStaging } from "./export";
 
+// Private stores connected to a project authenticate with the deployment's
+// OIDC token plus the store ID; there is no long-lived read/write token.
+type BlobCredentials = { storeId: string; oidcToken: string };
+
 type BlobTransport = {
   put: (
     path: string,
     data: Buffer,
-    options: {
-      token: string;
+    options: BlobCredentials & {
       access: "private";
       addRandomSuffix: false;
       allowOverwrite: false;
       contentType: "image/png";
     },
   ) => Promise<unknown>;
-  head: (path: string, options: { token: string }) => Promise<{ size: number }>;
-  list: (options: {
-    token: string;
-    prefix: string;
-    limit: number;
-  }) => Promise<{ hasMore: boolean; blobs: Array<{ pathname: string }> }>;
+  head: (path: string, options: BlobCredentials) => Promise<{ size: number }>;
+  list: (
+    options: BlobCredentials & { prefix: string; limit: number },
+  ) => Promise<{ hasMore: boolean; blobs: Array<{ pathname: string }> }>;
   get: (
     path: string,
-    options: { token: string; access: "private"; useCache: false },
+    options: BlobCredentials & { access: "private"; useCache: false },
   ) => Promise<
     | { statusCode: 304 }
     | {
@@ -47,15 +48,18 @@ function storeForToken(token: string | undefined) {
   return /^vercel_blob_rw_([a-z0-9]+)_[^\s]+$/i.exec(token ?? "")?.[1];
 }
 
-type PilotBlobConfig = { storeId: string; token: string };
+type PilotBlobConfig = { storeId: string; oidcToken: string };
 
-function pilotBlobCredentials(config: PilotBlobConfig) {
-  const storeId = storeForToken(config.token);
+function pilotBlobCredentials(config: PilotBlobConfig): BlobCredentials {
+  const storeId = /^store_([a-z0-9]+)$/i.exec(config.storeId)?.[1];
+  const oidcToken = config.oidcToken.trim();
   const sharedStoreId = process.env.BLOB_STORE_ID?.replace(/^store_/, "");
   const sharedTokenStore = storeForToken(process.env.BLOB_READ_WRITE_TOKEN);
+  // Both values are always passed to the SDK. Without an OIDC token it would
+  // otherwise fall back to BLOB_READ_WRITE_TOKEN, Wuff's task-image store.
   if (
     !storeId ||
-    config.storeId !== `store_${storeId}` ||
+    !oidcToken ||
     storeId.toLowerCase() === sharedStoreId?.toLowerCase() ||
     storeId.toLowerCase() === sharedTokenStore?.toLowerCase()
   ) {
@@ -65,7 +69,7 @@ function pilotBlobCredentials(config: PilotBlobConfig) {
       503,
     );
   }
-  return { token: config.token };
+  return { storeId: config.storeId, oidcToken };
 }
 
 export function createPilotBlobStaging(

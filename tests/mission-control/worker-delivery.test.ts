@@ -169,15 +169,13 @@ test("source reader accepts only the version's private path and preserves its by
   let reads = 0;
   let size = content.length;
   const read = createPilotSourceReader(
-    {
-      token: "vercel_blob_rw_PilotFixture_synthetic",
-      storeId: "store_PilotFixture",
-    },
+    { storeId: "store_PilotFixture", oidcToken: "synthetic-oidc-token" },
     async (pathname, options) => {
       reads++;
       assert.equal(pathname, path);
       assert.deepEqual(options, {
-        token: "vercel_blob_rw_PilotFixture_synthetic",
+        storeId: "store_PilotFixture",
+        oidcToken: "synthetic-oidc-token",
         access: "private",
         useCache: false,
       });

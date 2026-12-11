@@ -392,22 +392,41 @@ test("recipes reject traversal, duplicate paths and invalid aspect or crop bound
 });
 
 test("pilot Blob staging rejects shared credentials and reads private bytes from the origin", async (t) => {
-  const token = "vercel_blob_rw_PilotFixture_synthetic";
-  const config = { storeId: "store_PilotFixture", token };
-  const shared = process.env.BLOB_READ_WRITE_TOKEN;
-  process.env.BLOB_READ_WRITE_TOKEN = token;
+  const oidcToken = "synthetic-oidc-token";
+  const config = { storeId: "store_PilotFixture", oidcToken };
+  const credentials = { storeId: "store_PilotFixture", oidcToken };
+  const shared = {
+    token: process.env.BLOB_READ_WRITE_TOKEN,
+    store: process.env.BLOB_STORE_ID,
+  };
   try {
+    // Wuff's task-image store is refused, by token or by store ID.
+    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_PilotFixture_synthetic";
+    assert.throws(() => createPilotBlobStaging(config), {
+      code: "pilot_store_unavailable",
+    });
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+    process.env.BLOB_STORE_ID = "store_pilotfixture";
     assert.throws(() => createPilotBlobStaging(config), {
       code: "pilot_store_unavailable",
     });
   } finally {
-    if (shared === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
-    else process.env.BLOB_READ_WRITE_TOKEN = shared;
+    if (shared.token === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
+    else process.env.BLOB_READ_WRITE_TOKEN = shared.token;
+    if (shared.store === undefined) delete process.env.BLOB_STORE_ID;
+    else process.env.BLOB_STORE_ID = shared.store;
   }
-  assert.throws(
-    () => createPilotBlobStaging({ ...config, storeId: "store_Other" }),
-    { code: "pilot_store_unavailable" },
-  );
+  // Without an OIDC token the SDK would fall back to BLOB_READ_WRITE_TOKEN.
+  for (const invalid of [
+    { ...config, oidcToken: "" },
+    { ...config, oidcToken: "  " },
+    { ...config, storeId: "" },
+    { ...config, storeId: "PilotFixture" },
+    { ...config, storeId: "store_../x" },
+  ])
+    assert.throws(() => createPilotBlobStaging(invalid), {
+      code: "pilot_store_unavailable",
+    });
 
   const approvalId = "1".repeat(64);
   const prefix = `mission-control/exports/${approvalId}/`;
@@ -419,7 +438,7 @@ test("pilot Blob staging rejects shared credentials and reads private bytes from
     async put(pathname, bytes, options) {
       assert.equal(pathname, `${prefix}Cover.png`);
       assert.deepEqual(options, {
-        token,
+        ...credentials,
         access: "private",
         addRandomSuffix: false,
         allowOverwrite: false,
@@ -430,17 +449,21 @@ test("pilot Blob staging rejects shared credentials and reads private bytes from
     },
     async head(pathname, options) {
       assert.equal(pathname, `${prefix}Cover.png`);
-      assert.equal(options.token, token);
+      assert.deepEqual(options, credentials);
       assert.ok(stored);
       return { size: stored.length };
     },
     async list(options) {
-      assert.deepEqual(options, { token, prefix, limit: 9 });
+      assert.deepEqual(options, { ...credentials, prefix, limit: 9 });
       return { hasMore, blobs: [{ pathname: `${prefix}Cover.png` }] };
     },
     async get(pathname, options) {
       assert.equal(pathname, `${prefix}Cover.png`);
-      assert.deepEqual(options, { token, access: "private", useCache: false });
+      assert.deepEqual(options, {
+        ...credentials,
+        access: "private",
+        useCache: false,
+      });
       return {
         statusCode: 200,
         blob: { pathname, size: data.length },

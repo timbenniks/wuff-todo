@@ -37,8 +37,12 @@ export async function POST(request: Request) {
       },
     );
     const blob = {
-      token: process.env.MISSION_CONTROL_BLOB_TOKEN ?? "",
       storeId: process.env.MISSION_CONTROL_BLOB_STORE_ID ?? "",
+      // Vercel sends the function's OIDC token per request; local runs use env.
+      oidcToken:
+        request.headers.get("x-vercel-oidc-token") ??
+        process.env.VERCEL_OIDC_TOKEN ??
+        "",
     };
     const status = await runPilotExport(missionPilotPool(), approvalId, {
       staging: createPilotBlobStaging(blob),
