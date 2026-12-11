@@ -14,15 +14,15 @@ const imageOptions = {
 } as const;
 
 export interface ExportStaging {
-  /** The adapter must keep each approval's files private and never replace bytes at a saved path. */
+  /** The adapter must keep each staging namespace private and never replace bytes at a saved path. */
   putIfAbsent(
-    approvalId: string,
+    stagingId: string,
     path: string,
     bytes: Uint8Array,
   ): Promise<void>;
-  list(approvalId: string): Promise<readonly string[]>;
+  list(stagingId: string): Promise<readonly string[]>;
   read(
-    approvalId: string,
+    stagingId: string,
     path: string,
     expectedBytes: number,
   ): Promise<Uint8Array>;
@@ -56,7 +56,12 @@ export async function exportApprovedArtwork(
   }
 
   const input = sharp(source, imageOptions);
-  const metadata = await input.metadata();
+  const metadata = await input.metadata().catch(() => {
+    throw new AppError(
+      "unsupported_source",
+      "The artwork could not be decoded.",
+    );
+  });
   if (
     !["png", "jpeg", "webp"].includes(metadata.format ?? "") ||
     (metadata.pages ?? 1) !== 1
@@ -79,6 +84,23 @@ export async function exportApprovedArtwork(
     );
   }
 
+  // Bump the pipeline version when transforms change without a Sharp/libvips upgrade.
+  const renderer = {
+    pipeline: 1,
+    sharp: sharp.versions.sharp,
+    vips: sharp.versions.vips,
+  };
+  const stagingId = createHash("sha256")
+    .update(
+      JSON.stringify([
+        approval.approvalId,
+        approval.sourceDigest,
+        recipe,
+        renderer,
+      ]),
+    )
+    .digest("hex");
+
   const expected = [];
   for (const output of recipe.outputs) {
     const image = input
@@ -89,7 +111,15 @@ export async function exportApprovedArtwork(
       .withIccProfile(output.colourProfile);
     if (output.transparency === "opaque-white")
       image.flatten({ background: "#ffffff" });
-    const data = await image.png().toBuffer();
+    const data = await image
+      .png()
+      .toBuffer()
+      .catch(() => {
+        throw new AppError(
+          "export_render_failed",
+          "The artwork could not be rendered using this recipe.",
+        );
+      });
     const profile = (await sharp(data, imageOptions).metadata()).icc;
     if (!profile)
       throw new AppError(
@@ -104,11 +134,11 @@ export async function exportApprovedArtwork(
       hasAlpha:
         output.transparency === "preserve" && Boolean(metadata.hasAlpha),
     };
-    await staging.putIfAbsent(approval.approvalId, output.path, data);
+    await staging.putIfAbsent(stagingId, output.path, data);
     expected.push(file);
   }
 
-  const paths = await staging.list(approval.approvalId);
+  const paths = await staging.list(stagingId);
   const pathSet = new Set(paths);
   if (
     paths.length !== expected.length ||
@@ -122,11 +152,7 @@ export async function exportApprovedArtwork(
   }
 
   for (const file of expected) {
-    const data = await staging.read(
-      approval.approvalId,
-      file.path,
-      file.byteLength,
-    );
+    const data = await staging.read(stagingId, file.path, file.byteLength);
     if (data.byteLength !== file.byteLength || digest(data) !== file.digest) {
       throw new AppError(
         "export_digest_mismatch",
@@ -159,7 +185,8 @@ export async function exportApprovedArtwork(
     recipeId: recipe.id,
     recipeRevision: recipe.revision,
     projectType: recipe.projectType,
-    renderer: { sharp: sharp.versions.sharp, vips: sharp.versions.vips },
+    renderer,
+    stagingId,
     sourceDimensions: { width, height },
     files: expected,
   };

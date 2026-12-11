@@ -47,3 +47,12 @@ Tim chose to run the pilot inside the existing `wuff-todo` Vercel project rather
 - **Auth:** the pilot uses production Neon Auth. Synthetic pilot identities become production accounts and must be disabled after the pilot.
 
 `MISSION_CONTROL_PILOT_ENABLED` stays unset in production until the restricted grants, storage and queue destinations are verified.
+
+## Hosting audit follow-up
+
+Tim selected the existing Wuff production project, the shared Wuff QStash account with the dedicated queue and URL-bound signatures, the separate OIDC Blob store, and production Neon Auth. The worker now also requires Vercel's production deployment mode. Future HTTP and MCP adapters must require current Wuff admission in addition to the pilot account check. Disable the synthetic production accounts when the pilot ends.
+
+- The pilot migration remains in the shared Drizzle migration history. Drizzle Kit reads the pilot schema separately from the table registry used by Wuff's shared runtime connection. The restricted role can insert only the approval ID into the job and outbox tables.
+- Corrupt sources and deterministic export failures are recorded as verification failures. Private staging is namespaced by the pinned recipe, source and renderer versions, so abandoned output from a previous renderer does not block a retry. The hosted timeout still needs verification with a representative batch.
+- The privilege guard still runs in each transaction so grant drift is detected on a reused connection. The export path keeps the separate batch lock and state read so it sees changes committed while waiting for the lock under PostgreSQL Read Committed.
+- The production read-only catalog check found no pilot schema or runtime login. Verify effective grants with the actual restricted login after provisioning and before enabling the pilot. Keep the existing worker gate closed until then.

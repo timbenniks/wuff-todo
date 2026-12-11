@@ -6,6 +6,7 @@ import { claimPilotExport, finishPilotExport } from "./postgres-export";
 const verificationFailures = new Set([
   "source_mismatch",
   "unsupported_source",
+  "export_render_failed",
   "invalid_crop",
   "export_profile_missing",
   "export_file_set_mismatch",

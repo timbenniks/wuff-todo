@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
+import { createRequire } from "node:module";
+import { createPilotWorkerHandler } from "../../apps/web/src/modules/mission-control/pilot-worker-route";
 import { createPilotSourceReader } from "../../packages/domain/src/modules/mission-control/blob-staging";
 import {
   dispatchQStashPilotExports,
   pilotWorkerUrl,
   readSignedPilotWake,
 } from "../../packages/domain/src/modules/mission-control/qstash";
+
+// The Next route is loaded through tsx's CommonJS hook in this test.
+const { AppError } = createRequire(import.meta.url)(
+  "@wuff/contracts",
+) as typeof import("@wuff/contracts");
 
 const config = {
   origin: "https://wuff-mission-control-pilot.example",
@@ -199,4 +206,80 @@ test("source reader accepts only the version's private path and preserves its by
   assert.deepEqual(await read(versionId, path), content);
   size = 1;
   await assert.rejects(read(versionId, path), { code: "source_mismatch" });
+});
+
+test("worker route permits production only and preserves retry and failure responses", async () => {
+  const origin = "https://wuff-todo.vercel.app";
+  const env = {
+    MISSION_CONTROL_PILOT_ORIGIN: origin,
+    MISSION_CONTROL_PILOT_ENABLED: "true",
+    VERCEL_ENV: "production",
+    MISSION_CONTROL_BLOB_STORE_ID: "store_PilotFixture",
+    QSTASH_CURRENT_SIGNING_KEY: config.currentSigningKey,
+    QSTASH_NEXT_SIGNING_KEY: config.nextSigningKey,
+  };
+  const approvalId = "d".repeat(64);
+  const url = pilotWorkerUrl(origin);
+  const body = JSON.stringify({ approvalId });
+  const request = () =>
+    new Request(url, {
+      method: "POST",
+      body,
+      headers: {
+        "upstash-signature": sign(body, url, config.currentSigningKey),
+        "x-vercel-oidc-token": "pilot-fixture-oidc",
+      },
+    });
+  for (const [settings, configured] of [
+    [{ ...env, MISSION_CONTROL_PILOT_ENABLED: "false" }, origin],
+    [{ ...env, VERCEL_ENV: "preview" }, origin],
+    [env, "https://preview.example"],
+  ] as const) {
+    const handler = createPilotWorkerHandler(
+      settings,
+      () => configured,
+      async () => assert.fail("disabled route invoked worker"),
+    );
+    assert.equal((await handler(request())).status, 404);
+  }
+  for (const status of ["busy", "retry", "recorded"] as const) {
+    const handler = createPilotWorkerHandler(
+      env,
+      () => origin,
+      async (id, blob) => {
+        assert.equal(id, approvalId);
+        assert.deepEqual(blob, {
+          storeId: "store_PilotFixture",
+          oidcToken: "pilot-fixture-oidc",
+        });
+        return status;
+      },
+    );
+    const response = await handler(request());
+    assert.equal(response.status, status === "recorded" ? 200 : 503);
+    if (status !== "recorded")
+      assert.equal(response.headers.get("retry-after"), "15");
+  }
+
+  const handler = createPilotWorkerHandler(
+    env,
+    () => origin,
+    async () => {
+      throw new AppError(
+        "pilot_database_unavailable",
+        "Pilot role is unavailable.",
+        503,
+      );
+    },
+  );
+  const response = await handler(request());
+  assert.equal(response.status, 503);
+  assert.equal(
+    (await response.json()).error.code,
+    "pilot_database_unavailable",
+  );
+  assert.equal(
+    (await handler(new Request(url, { method: "POST", body }))).status,
+    401,
+  );
 });

@@ -40,8 +40,8 @@ type BlobTransport = {
   >;
 };
 
-function approvalPrefix(approvalId: string) {
-  return `mission-control/exports/${artworkDigest.parse(approvalId)}/`;
+function exportPrefix(stagingId: string) {
+  return `mission-control/exports/${artworkDigest.parse(stagingId)}/`;
 }
 
 function storeForToken(token: string | undefined) {
@@ -78,8 +78,8 @@ export function createPilotBlobStaging(
 ): ExportStaging {
   const credentials = pilotBlobCredentials(config);
   return {
-    async putIfAbsent(approvalId, path, data) {
-      const pathname = approvalPrefix(approvalId) + exportPath.parse(path);
+    async putIfAbsent(stagingId, path, data) {
+      const pathname = exportPrefix(stagingId) + exportPath.parse(path);
       try {
         await blob.put(pathname, Buffer.from(data), {
           ...credentials,
@@ -93,11 +93,17 @@ export function createPilotBlobStaging(
         const existing = await blob
           .head(pathname, credentials)
           .catch(() => null);
-        if (!existing || existing.size !== data.byteLength) throw error;
+        if (!existing) throw error;
+        if (existing.size !== data.byteLength) {
+          throw new AppError(
+            "export_digest_mismatch",
+            "The staged export has a conflicting size.",
+          );
+        }
       }
     },
-    async list(approvalId) {
-      const prefix = approvalPrefix(approvalId);
+    async list(stagingId) {
+      const prefix = exportPrefix(stagingId);
       const page = await blob.list({ ...credentials, prefix, limit: 9 });
       if (
         page.hasMore ||
@@ -110,8 +116,8 @@ export function createPilotBlobStaging(
       }
       return page.blobs.map(({ pathname }) => pathname.slice(prefix.length));
     },
-    async read(approvalId, path, expectedBytes) {
-      const pathname = approvalPrefix(approvalId) + exportPath.parse(path);
+    async read(stagingId, path, expectedBytes) {
+      const pathname = exportPrefix(stagingId) + exportPath.parse(path);
       const result = await blob.get(pathname, {
         ...credentials,
         access: "private",

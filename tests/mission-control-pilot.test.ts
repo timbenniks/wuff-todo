@@ -282,19 +282,26 @@ test("render approved synthetic pixels and verify the actual files from disk, in
     exports: [approval],
   } = planBatchReview(snapshot.ownerId, snapshot, submit(snapshot));
   const staging = await stagingOnDisk(t);
+  // Private output from an earlier pipeline must not block a verified retry after an upgrade.
+  await staging.putIfAbsent(
+    approval.approvalId,
+    "Cover.png",
+    Buffer.from("old renderer"),
+  );
   const manifest = await exportApprovedArtwork(approval, source, staging);
   assert.equal(digest(source), sourceDigest);
+  assert.notEqual(manifest.stagingId, approval.approvalId);
   assert.equal(manifest.versionId, snapshot.items[0].versionId);
   assert.equal(manifest.sourceDigest, sourceDigest);
   assert.equal(manifest.recipeRevision, recipe.revision);
   assert.deepEqual(manifest.sourceDimensions, { width: 4, height: 2 });
   const cover = await staging.read(
-    approval.approvalId,
+    manifest.stagingId,
     "Cover.png",
     manifest.files[0].byteLength,
   );
   const inner = await staging.read(
-    approval.approvalId,
+    manifest.stagingId,
     "Variants/Inner.png",
     manifest.files[1].byteLength,
   );
@@ -333,10 +340,12 @@ test("reject corrupt, extra or missing readback and reject a wrong source before
   } = planBatchReview(snapshot.ownerId, snapshot, submit(snapshot));
   const staging = await stagingOnDisk(t);
   await assert.rejects(
-    exportApprovedArtwork(approval, Buffer.from("wrong"), staging),
+    exportApprovedArtwork(approval, Buffer.from("wrong"), {
+      ...staging,
+      putIfAbsent: async () => assert.fail("Wrong source reached staging"),
+    }),
     { code: "source_mismatch" },
   );
-  await assert.rejects(staging.list(approval.approvalId), { code: "ENOENT" });
   await assert.rejects(
     exportApprovedArtwork(approval, source, {
       ...staging,
@@ -384,11 +393,13 @@ test("recipes reject traversal, duplicate paths and invalid aspect or crop bound
         },
       },
       source,
-      staging,
+      {
+        ...staging,
+        putIfAbsent: async () => assert.fail("Invalid crop reached staging"),
+      },
     ),
     { code: "invalid_crop" },
   );
-  await assert.rejects(staging.list(approval.approvalId), { code: "ENOENT" });
 });
 
 test("pilot Blob staging rejects shared credentials and reads private bytes from the origin", async (t) => {
@@ -479,6 +490,12 @@ test("pilot Blob staging rejects shared credentials and reads private bytes from
   const staging = createPilotBlobStaging(config, sdk);
   await staging.putIfAbsent(approvalId, "Cover.png", data);
   await staging.putIfAbsent(approvalId, "Cover.png", data);
+  await assert.rejects(
+    staging.putIfAbsent(approvalId, "Cover.png", Buffer.from([1, 2, 3])),
+    {
+      code: "export_digest_mismatch",
+    },
+  );
   assert.deepEqual(await staging.list(approvalId), ["Cover.png"]);
   assert.deepEqual(
     await staging.read(approvalId, "Cover.png", data.length),
@@ -527,7 +544,7 @@ test("apply recipe coordinates to the oriented image and strip orientation from 
   );
   assert.deepEqual(manifest.sourceDimensions, { width: 2, height: 4 });
   const image = await staging.read(
-    approval.approvalId,
+    manifest.stagingId,
     "Cover.png",
     manifest.files[0].byteLength,
   );
@@ -633,4 +650,18 @@ test("transactional review replays receipts, rejects changed requests and rechec
     code: "not_found",
   });
   assert.equal(queued, 1);
+});
+
+test("a corrupt but digest-matching source fails verification instead of retrying storage", async (t) => {
+  const source = Buffer.from("corrupt source bytes");
+  const snapshot = batch(digest(source));
+  const {
+    exports: [approval],
+  } = planBatchReview(snapshot.ownerId, snapshot, submit(snapshot));
+  await assert.rejects(
+    exportApprovedArtwork(approval, source, await stagingOnDisk(t)),
+    {
+      code: "unsupported_source",
+    },
+  );
 });

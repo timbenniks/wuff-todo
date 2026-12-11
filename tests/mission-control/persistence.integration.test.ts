@@ -172,6 +172,19 @@ test("isolated PostgreSQL records a mixed review, export and verification with r
     { code: "42501" },
   );
 
+  for (const [table, column] of [
+    ["export_jobs", "state"],
+    ["export_outbox", "dispatched_at"],
+  ]) {
+    const {
+      rows: [grants],
+    } = await runtime.query(
+      "SELECT has_column_privilege($1, 'approval_id', 'INSERT') AS allowed, has_column_privilege($1, $2, 'INSERT') AS extra",
+      [`mission_control_pilot.${table}`, column],
+    );
+    assert.deepEqual(grants, { allowed: true, extra: false });
+  }
+
   const [first, retry] = await Promise.all([
     saveBatchReview(store, "owner", batchId, command),
     saveBatchReview(store, "owner", batchId, command),
@@ -281,11 +294,22 @@ test("isolated PostgreSQL records a mixed review, export and verification with r
     source,
     staging,
   );
-  assert.equal(
-    await finishPilotExport(runtime, active, { manifest }),
-    "recorded",
+  await admin.query(
+    "UPDATE mission_control_pilot.export_jobs SET lease_until = now() - interval '1 second' WHERE approval_id = $1",
+    [approvalId],
   );
   assert.equal(await finishPilotExport(runtime, active, { manifest }), "stale");
+  const reclaimed = await claimPilotExport(runtime, approvalId);
+  assert.ok(reclaimed.status === "claimed");
+  assert.notEqual(reclaimed.leaseId, active.leaseId);
+  assert.equal(
+    await finishPilotExport(runtime, reclaimed, { manifest }),
+    "recorded",
+  );
+  assert.equal(
+    await finishPilotExport(runtime, reclaimed, { manifest }),
+    "stale",
+  );
   assert.deepEqual(
     (
       await runtime.query(
@@ -301,6 +325,21 @@ test("isolated PostgreSQL records a mixed review, export and verification with r
     operationId: stamp(),
     decisions: [{ versionId: versions[1], verdict: "approved" }],
   });
+  const wakeIds: string[] = [];
+  const captureWake = async ({
+    deduplicationId,
+  }: {
+    deduplicationId: string;
+  }) => {
+    wakeIds.push(deduplicationId);
+  };
+  assert.equal((await dispatchPilotExports(runtime, captureWake)).sent, 1);
+  await admin.query(
+    "UPDATE mission_control_pilot.export_outbox SET dispatched_at = now() - interval '6 minutes' WHERE approval_id = $1",
+    [next.queuedApprovalIds[0]],
+  );
+  assert.equal((await dispatchPilotExports(runtime, captureWake)).sent, 1);
+  assert.notEqual(wakeIds[0], wakeIds[1]);
   const superseded = await claimPilotExport(runtime, next.queuedApprovalIds[0]);
   assert.ok(superseded.status === "claimed");
   await saveBatchReview(store, "owner", batchId, {
@@ -338,6 +377,7 @@ test("isolated PostgreSQL records a mixed review, export and verification with r
     decisions: [{ versionId: versions[1], verdict: "approved" }],
   });
   const queuedId = followup.queuedApprovalIds[0];
+  assert.equal((await dispatchPilotExports(runtime, captureWake)).sent, 1);
   const workerStorage = {
     readSource: async (versionId: string, pathname: string) => {
       assert.equal(versionId, versions[1]);
@@ -355,6 +395,13 @@ test("isolated PostgreSQL records a mixed review, export and verification with r
     }),
     "retry",
   );
+  const {
+    rows: [pendingWake],
+  } = await runtime.query(
+    "SELECT dispatched_at FROM mission_control_pilot.export_outbox WHERE approval_id = $1",
+    [queuedId],
+  );
+  assert.equal(pendingWake.dispatched_at, null);
   assert.equal(
     await runPilotExport(runtime, queuedId, workerStorage),
     "recorded",
@@ -372,6 +419,51 @@ test("isolated PostgreSQL records a mixed review, export and verification with r
   assert.equal(completed.state, "verified");
   assert.equal(completed.attempt, 2);
   assert.equal(completed.manifest.versionId, versions[1]);
+
+  const revise = await saveBatchReview(store, "owner", batchId, {
+    action: "record_decisions",
+    expectedRevision: followup.revision,
+    operationId: stamp(),
+    decisions: [
+      {
+        versionId: versions[1],
+        verdict: "needs_revision",
+        instructions: "Revise framing.",
+      },
+    ],
+  });
+  const reapprove = await saveBatchReview(store, "owner", batchId, {
+    action: "record_decisions",
+    expectedRevision: revise.revision,
+    operationId: stamp(),
+    decisions: [{ versionId: versions[1], verdict: "approved" }],
+  });
+  const exhaustedId = reapprove.queuedApprovalIds[0];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    assert.equal(
+      (await claimPilotExport(runtime, exhaustedId)).status,
+      "claimed",
+    );
+    await admin.query(
+      "UPDATE mission_control_pilot.export_jobs SET lease_until = now() - interval '1 second' WHERE approval_id = $1",
+      [exhaustedId],
+    );
+  }
+  assert.equal(
+    (await claimPilotExport(runtime, exhaustedId)).status,
+    "terminal",
+  );
+  const {
+    rows: [exhausted],
+  } = await runtime.query(
+    "SELECT state, attempt, failure_code FROM mission_control_pilot.export_jobs WHERE approval_id = $1",
+    [exhaustedId],
+  );
+  assert.deepEqual(exhausted, {
+    state: "failed",
+    attempt: 3,
+    failure_code: "attempts_exhausted",
+  });
 
   await admin.query(
     "UPDATE mission_control_pilot.accounts SET enabled = false WHERE id = 'owner'",
