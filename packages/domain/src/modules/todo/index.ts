@@ -1776,3 +1776,9 @@ async function cancelListReminders(tx: Tx, listId: string, userId?: string) {
 export * from "./github";
 export * from "./agents";
 export * from "./reminders";
+
+// Validate a reference within the caller's transaction without loading task content.
+export async function checkListReference(tx: Tx, actor: Actor, id: string) {
+  requireScope(actor, "lists:read");
+  await accessible(tx, actor, id, true);
+}

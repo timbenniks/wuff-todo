@@ -1,21 +1,13 @@
-import Link from "next/link";
-import { PortalPage } from "@/components/portal-page";
+import { pageActor } from "@/lib/auth/server";
+import { getMissionSettings } from "@wuff/domain/modules/mission-control/settings";
+import { MissionSettingsPanel } from "@/modules/mission-control/settings";
 
-export default function MissionControlSettings() {
+export default async function MissionControlSettings() {
+  const actor = await pageActor();
   return (
-    <PortalPage
-      destination="/mission-control"
-      returnPath="/settings/mission-control"
-    >
-      <main id="empire-content" className="empire-page">
-        <h1>Mission Control</h1>
-        <p>
-          Change your studio theme and arrange dashboard cards in the workspace.
-        </p>
-        <Link className="empire-text-link" href="/mission-control">
-          Open Mission Control
-        </Link>
-      </main>
-    </PortalPage>
+    <MissionSettingsPanel
+      key={actor.id}
+      initial={await getMissionSettings(actor)}
+    />
   );
 }

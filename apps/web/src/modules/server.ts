@@ -1,3 +1,4 @@
+import { registerSettingsMcp } from "./mission-control/settings-adapters";
 import {
   productionReview,
   reviewsEnabled,
@@ -13,6 +14,7 @@ import type { ModuleMcpContext } from "@/lib/mcp-context";
 export const moduleServers = {
   "mission-control": {
     registerMcp: (context) => {
+      registerSettingsMcp(context);
       if (reviewsEnabled()) registerReviewMcp(context, productionReview);
     },
     background: [],

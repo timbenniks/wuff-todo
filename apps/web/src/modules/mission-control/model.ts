@@ -208,7 +208,7 @@ export const collectionWorkflowStages = {
 } as const;
 
 export type Workspace = {
-  source: "live" | "demo" | "unavailable" | "error";
+  source: "live" | "demo" | "unavailable" | "error" | "unconfigured";
   verifiedAt?: string;
   tasks: Task[];
   reminders: Reminder[] | null;

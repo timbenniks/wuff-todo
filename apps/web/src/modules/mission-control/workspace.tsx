@@ -314,7 +314,19 @@ export function MissionControl({
         ? "Demo workspace · Sample Wuff tasks"
         : data.source === "error"
           ? "Wuff could not be reached. Reload to try again."
-          : "Mission Control list unavailable for this account.";
+          : data.source === "unconfigured"
+            ? "Choose a Todo list to see your tasks."
+            : "Your selected list is unavailable.";
+  const sourceWithSettings = (
+    <>
+      {source}{" "}
+      {data.source !== "demo" && (
+        <Link className="underline" href="/settings/mission-control">
+          {known ? "Workspace settings" : "Choose list"}
+        </Link>
+      )}
+    </>
+  );
   const upcoming = (limit?: number) => (
     <>
       {data.reminders === null && (
@@ -609,7 +621,7 @@ export function MissionControl({
                 )}
                 <span className="mc-source">
                   <span className="mc-source-dot" data-source={data.source} />
-                  {source}
+                  {sourceWithSettings}
                 </span>
               </div>
               <div className="mc-stats">
@@ -814,7 +826,7 @@ export function MissionControl({
               <div className="mc-destination">
                 <header>
                   <h1>{missionSections[section]}</h1>
-                  <p>{source}</p>
+                  <p>{sourceWithSettings}</p>
                 </header>
                 {section === "focus" || section === "attention" ? (
                   <TaskRows

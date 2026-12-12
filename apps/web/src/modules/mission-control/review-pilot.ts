@@ -38,7 +38,7 @@ function digest(bytes: Buffer | string) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function checklistTitle(value: string) {
+export function checklistTitle(value: string) {
   const title = value.replace(/ \(generic\)$/, "");
   return title === "Google Chrome" ? "Chrome" : title;
 }

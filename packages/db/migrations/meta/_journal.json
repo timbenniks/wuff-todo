@@ -169,6 +169,13 @@
       "when": 1797105880206,
       "tag": "0023_mission_control_review_history",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797110664241,
+      "tag": "0024_mission_workspace",
+      "breakpoints": true
     }
   ]
 }

@@ -108,3 +108,13 @@ When adding a product read scope, update and test both consent validation and th
 OAuth server's scope validation. Keep omitted-scope defaults and existing refresh
 grants unchanged. A manifest does not itself authorize new scopes. Retired native
 identities and resources must remain denied.
+
+## Mission Control sources
+
+Use Settings → Mission Control → Workspace for the current member's Todo list
+and featured collection. Each can be cleared independently. Changing a source
+never moves tasks, changes membership, creates reviews or starts processing.
+The settings API and MCP tools use separate Mission Control permissions plus
+Todo list read access. An operator imports an independently verified collection
+before it appears for its owner. Counts reflect the dated import. No continuous
+Drive or checklist synchronization is implied.
