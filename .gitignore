@@ -20,3 +20,10 @@ __pycache__/
 # Generated public guide downloads
 apps/web/public/prototype-kit/
 apps/web/public/contributor-kit/
+
+# Private artwork input for Mission Control
+apps/web/public/mission-control-art/
+
+# Cloud-only rehearsal routes and artwork
+apps/web/src/app/mission-control-preview/
+apps/web/public/mission-control-preview-art/

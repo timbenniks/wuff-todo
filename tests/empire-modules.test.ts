@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
 import * as schema from "@wuff/db/schema";
+import * as migrationSchema from "../packages/db/src/migration-schema";
 import {
   empireModules,
   createModuleRegistry,
@@ -203,12 +204,19 @@ test("the composed module database schema matches the latest committed migration
       "utf8",
     ),
   );
-  const current = generateDrizzleJson(schema, previous.id);
+  const current = generateDrizzleJson(migrationSchema, previous.id);
   assert.deepEqual(await generateMigration(previous, current), []);
   assert.equal(
     Object.keys(current.tables).length,
     Object.keys(previous.tables).length,
   );
+});
+test("the shared database registry excludes the independently privileged pilot tables", () => {
+  const pilotTable = (key: string) => key.startsWith("mission_control_pilot.");
+  assert(
+    Object.keys(generateDrizzleJson(migrationSchema).tables).some(pilotTable),
+  );
+  assert(!Object.keys(generateDrizzleJson(schema).tables).some(pilotTable));
 });
 test("client-safe module metadata bundles without loading server implementations or database drivers", async () => {
   const bundled = await build({

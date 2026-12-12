@@ -1,11 +1,11 @@
 import { AppError } from "@wuff/contracts";
-export async function boundedBody(request: Request, limit: number) {
+export async function boundedBody(
+  request: Request,
+  limit: number,
+  message = "That’s a big pup! Choose an image up to 3 MiB.",
+) {
   if (Number(request.headers.get("content-length")) > limit)
-    throw new AppError(
-      "too_large",
-      "That’s a big pup! Choose an image up to 3 MiB.",
-      413,
-    );
+    throw new AppError("too_large", message, 413);
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];
@@ -17,11 +17,7 @@ export async function boundedBody(request: Request, limit: number) {
       length += next.value.byteLength;
       if (length > limit) {
         await reader.cancel();
-        throw new AppError(
-          "too_large",
-          "That’s a big pup! Choose an image up to 3 MiB.",
-          413,
-        );
+        throw new AppError("too_large", message, 413);
       }
       chunks.push(next.value);
     }

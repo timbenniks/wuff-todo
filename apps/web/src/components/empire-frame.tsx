@@ -43,7 +43,7 @@ function EmpireChrome({ children }: { children: React.ReactNode }) {
       el.open = false;
     });
   }, [pathname]);
-  if (!destination) return children;
+  if (!destination || destination === "mission-control") return children;
 
   const links = (
     <>

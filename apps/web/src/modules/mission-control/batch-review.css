@@ -1,0 +1,528 @@
+.pnc-workspace {
+  --pnc-approval-fill: var(--mc-sage);
+  --pnc-approval-border: #748665;
+  --pnc-revision-fill: var(--mc-honey);
+  --pnc-revision-border: #ab7847;
+  --pnc-primary-border: #9c769b;
+}
+.mc-shell[data-theme="midnight"] .pnc-workspace {
+  --pnc-approval-border: #9bab89;
+  --pnc-revision-fill: #55402f;
+  --pnc-revision-border: #bd985f;
+  --pnc-primary-border: #b995bd;
+}
+.pnc-chip[data-review-action="approval"] {
+  --pnc-action-fill: var(--pnc-approval-fill);
+  --pnc-action-border: var(--pnc-approval-border);
+}
+.pnc-chip[data-review-action="revision"] {
+  --pnc-action-fill: var(--pnc-revision-fill);
+  --pnc-action-border: var(--pnc-revision-border);
+}
+.pnc-chip[data-review-action="primary"] {
+  --pnc-action-fill: var(--mc-lavender);
+  --pnc-action-border: var(--pnc-primary-border);
+}
+.pnc-chip[data-review-action]:not(:disabled) {
+  border-color: var(--pnc-action-border);
+  background: var(--pnc-action-fill);
+}
+.pnc-chip[data-review-action]:not(:disabled):hover {
+  background: color-mix(
+    in srgb,
+    var(--pnc-action-fill) 85%,
+    var(--pnc-action-border)
+  );
+}
+.pnc-batch-identity.mc-card {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) minmax(126px, 16%);
+  align-items: center;
+  gap: var(--pnc-gutter);
+  padding: 12px;
+}
+.pnc-batch-identity dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+}
+.pnc-batch-identity dt,
+.pnc-review-save,
+.pnc-review-tile small {
+  color: var(--mc-muted);
+  font-size: 13px;
+}
+.pnc-batch-identity dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pnc-review-progress {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.pnc-review-progress progress {
+  appearance: none;
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--pnc-pill-radius);
+  background: var(--mc-highlight);
+}
+.pnc-review-progress progress::-webkit-progress-bar {
+  background: var(--mc-highlight);
+}
+.pnc-review-progress progress::-webkit-progress-value {
+  background: #8cad72;
+}
+.pnc-review-progress progress::-moz-progress-bar {
+  background: #8cad72;
+}
+.pnc-review-save,
+.pnc-review-gallery-tools,
+.pnc-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pnc-review-save {
+  justify-content: space-between;
+}
+.pnc-review-save [role="alert"],
+.pnc-inspector-actions [role="alert"] {
+  flex-basis: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--mc-blush);
+}
+.pnc-review-studio-grid,
+.pnc-inspector-grid,
+.pnc-review-submission-grid,
+.pnc-inspector-column {
+  display: grid;
+  gap: var(--pnc-gutter);
+}
+.pnc-review-studio-grid[data-side="true"] {
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+}
+.pnc-inspector-grid,
+.pnc-review-submission-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pnc-inspector-column {
+  align-content: start;
+  min-width: 0;
+}
+.pnc-review-gallery-tools {
+  margin-block-end: 10px;
+}
+.pnc-review-actions {
+  margin-block-start: 10px;
+}
+.pnc-review-gallery-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pnc-review-gallery-tools .pnc-select {
+  font-size: inherit;
+}
+.pnc-review-gallery-tools .pnc-select select,
+.pnc-inspector-column select,
+.pnc-review-feedback input,
+.pnc-review-note textarea,
+.pnc-review-feedback textarea,
+.pnc-workspace[data-crafts-page="review-submission"] textarea {
+  max-width: 100%;
+  border: 1px solid var(--pnc-edge);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+}
+.pnc-review-note,
+.pnc-review-feedback label {
+  display: grid;
+  gap: 4px;
+}
+.pnc-review-note textarea,
+.pnc-review-feedback textarea,
+.pnc-workspace[data-crafts-page="review-submission"] textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+}
+.pnc-review-gallery {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.25rem), 1fr));
+  gap: 10px;
+}
+.pnc-review-gallery[data-list="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pnc-review-tile.mc-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  justify-items: start;
+  align-items: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px;
+}
+.pnc-review-tile[data-decision="approved"] {
+  --mc-card-tone: var(--pnc-approval-fill);
+  border-color: var(--pnc-approval-border);
+}
+.pnc-review-tile[data-decision="revision"] {
+  --mc-card-tone: var(--pnc-revision-fill);
+  border-color: var(--pnc-revision-border);
+}
+.pnc-review-tile[data-current="true"] {
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 2px;
+}
+/* Extend the preview button across the card, keeping both links and the
+   bulk selection target above it. */
+.pnc-review-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.pnc-review-tile > a,
+.pnc-review-selection {
+  position: relative;
+  z-index: 2;
+}
+.pnc-review-thumbnail {
+  display: block;
+  width: 100%;
+}
+.pnc-review-tile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: end;
+  width: 100%;
+  gap: 4px;
+}
+.pnc-review-tile-footer .pnc-review-decision {
+  min-inline-size: min-content;
+}
+.pnc-review-selection {
+  display: grid;
+  flex: 0 0 44px;
+  align-self: flex-end;
+  block-size: 44px;
+  margin-inline-end: -8px;
+  place-items: center;
+  cursor: pointer;
+}
+.pnc-review-selection:has(input:disabled) {
+  cursor: default;
+}
+.pnc-review-selection input {
+  appearance: auto;
+  inline-size: 17px;
+  block-size: 17px;
+  margin: 0;
+  accent-color: var(--mc-accent);
+  color-scheme: light;
+  cursor: inherit;
+}
+.mc-shell[data-theme="midnight"] .pnc-review-selection input {
+  color-scheme: dark;
+}
+.pnc-review-gallery[data-list="true"] .pnc-review-tile {
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+}
+.pnc-review-gallery[data-list="true"] .pnc-review-thumbnail {
+  grid-row: 1 / -1;
+}
+.pnc-review-gallery[data-list="true"] .pnc-review-tile-footer {
+  grid-column: 2 / -1;
+}
+.pnc-review-item-title {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  min-height: 28px;
+}
+.pnc-review-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.pnc-review-tile img,
+.pnc-side-artwork img,
+.pnc-review-comparison img,
+.pnc-review-references img {
+  aspect-ratio: 1;
+}
+.pnc-review-image-missing {
+  display: grid;
+  min-height: 64px;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--mc-muted);
+}
+.pnc-review-decision {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: var(--pnc-pill-radius);
+  border: 1px solid var(--pnc-edge);
+  background: var(--mc-highlight);
+  padding: 3px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pnc-review-decision[data-decision="approved"] {
+  background: var(--pnc-approval-fill);
+  border-color: var(--pnc-approval-border);
+}
+.pnc-workspace[data-crafts-page="review-batch"] .pnc-review-decision {
+  padding: 5px 9px;
+  line-height: 1.35;
+  overflow-wrap: normal;
+  text-wrap: balance;
+  text-align: center;
+}
+.pnc-review-decision[data-decision="revision"] {
+  background: var(--pnc-revision-fill);
+  border-color: var(--pnc-revision-border);
+}
+.pnc-side-artwork {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 10px;
+}
+.pnc-side-artwork > div {
+  display: grid;
+  justify-items: start;
+  row-gap: 5px;
+}
+.pnc-review-references,
+.pnc-review-comparison,
+.pnc-review-actual-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-block-end: 10px;
+}
+.pnc-review-references figure {
+  width: min(112px, 44%);
+}
+.pnc-comparison-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+:is(.pnc-comparison-picker, .pnc-review-gallery-tools) .pnc-select {
+  gap: 0;
+  min-width: 0;
+}
+:is(.pnc-comparison-picker, .pnc-review-gallery-tools) .pnc-select select {
+  min-width: 0;
+  padding-inline-end: 32px;
+}
+.pnc-review-comparison {
+  align-items: flex-start;
+}
+.pnc-review-comparison figure {
+  flex: 0 1 min(150px, calc((100% - 12px) / 2));
+}
+.pnc-review-references figure,
+.pnc-review-comparison figure,
+.pnc-review-actual-size figure {
+  margin: 0;
+  font-size: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pnc-review-references figcaption,
+.pnc-review-comparison figcaption {
+  margin-block-start: 6px;
+}
+.pnc-review-actual-size img[width="64"] {
+  width: 64px;
+  height: 64px;
+}
+.pnc-review-actual-size img[width="48"] {
+  width: 48px;
+  height: 48px;
+}
+.pnc-zoom-viewport {
+  position: relative;
+  width: min(100%, 460px);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--mc-highlight);
+}
+.pnc-zoom-surface {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.pnc-zoom-surface[data-placing="true"] {
+  cursor: crosshair;
+}
+.pnc-zoom-surface img {
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}
+.pnc-feedback-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 3px;
+  translate: -50% -50%;
+  border: 2px solid #fff4d8;
+  border-radius: 999px;
+  color: #fff;
+  background: #663356;
+  font: 600 12px/1 var(--mc-sans, sans-serif);
+  pointer-events: none;
+}
+.pnc-review-feedback fieldset {
+  margin-block: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--pnc-edge);
+  border-radius: 8px;
+  min-width: 0;
+}
+.pnc-review-feedback legend {
+  padding-inline: 5px;
+}
+.pnc-review-feedback input {
+  width: 82px;
+}
+.pnc-review-batch-actions.mc-card,
+.pnc-batch-history.mc-card {
+  padding: 10px 12px;
+}
+.pnc-review-batch-actions > .pnc-review-actions {
+  margin-block-start: 0;
+}
+.pnc-batch-history summary {
+  cursor: pointer;
+}
+.pnc-review-submission-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pnc-review-submission-counts span {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pnc-edge);
+  background: var(--mc-highlight);
+}
+.pnc-review-version-id {
+  overflow-wrap: anywhere;
+}
+.pnc-review-submitted-pins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-block: 10px;
+}
+.pnc-review-annotated {
+  width: 140px;
+  max-width: 100%;
+  position: relative;
+}
+
+html:has(.pnc-inspector-actions) {
+  scroll-padding-block-end: 155px;
+}
+.pnc-inspector-actions.mc-card {
+  position: sticky;
+  z-index: 3;
+  inset-block-end: env(safe-area-inset-bottom, 0px);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-height: 50svh;
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--mc-surface);
+  border-color: var(--pnc-edge);
+  box-shadow: 0 -3px 14px #23172530;
+}
+.pnc-inspector-action-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--mc-muted);
+}
+.pnc-inspector-actions > .pnc-review-actions {
+  margin-block-start: 0;
+}
+.pnc-inspector-actions .pnc-chip {
+  min-width: 0;
+  text-align: center;
+}
+@media (max-width: 570px) {
+  html:has(.pnc-inspector-actions) {
+    scroll-padding-block-end: 235px;
+  }
+  .pnc-inspector-actions > .pnc-review-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .pnc-inspector-actions .pnc-chip {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .pnc-inspector-actions .pnc-review-actions > a {
+    grid-column: 1 / -1;
+  }
+}
+
+@container crafts-workspace (width < 700px) {
+  .pnc-review-studio-grid[data-side="true"],
+  .pnc-inspector-grid,
+  .pnc-review-submission-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pnc-batch-identity.mc-card {
+    grid-template-columns: 50px minmax(0, 1fr);
+  }
+  .pnc-batch-identity .pnc-review-progress {
+    grid-column: 1 / -1;
+  }
+}

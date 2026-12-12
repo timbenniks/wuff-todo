@@ -209,7 +209,22 @@ test("tool updates accept an empty selection and reject invalid/duplicate/contro
   ])
     assert(!updateMcpToolsSchema.safeParse({ ...input, ...patch }).success);
 });
-test("actual MCP SDK discovery covers the full catalog and hides denied tools; cached calls cannot run", async () => {
+test("actual MCP SDK discovery covers the full catalog and hides denied tools; cached calls cannot run", async (t) => {
+  const previous = process.env.MISSION_CONTROL_REVIEWS_ENABLED;
+  t.after(() => {
+    if (previous === undefined)
+      delete process.env.MISSION_CONTROL_REVIEWS_ENABLED;
+    else process.env.MISSION_CONTROL_REVIEWS_ENABLED = previous;
+  });
+  process.env.MISSION_CONTROL_REVIEWS_ENABLED = "false";
+  await host(scopes, null, async (client) => {
+    assert(
+      !(await client.listTools()).tools.some(
+        (tool: { name: string }) => tool.name === "get_artwork_review",
+      ),
+    );
+  });
+  process.env.MISSION_CONTROL_REVIEWS_ENABLED = "true";
   await host(scopes, null, async (client) => {
     const result = await client.listTools();
     assert.deepEqual(

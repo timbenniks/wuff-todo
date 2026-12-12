@@ -155,6 +155,20 @@
       "when": 1792955798197,
       "tag": "0021_wuff_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796936762358,
+      "tag": "0022_mission_control_pilot",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797105880206,
+      "tag": "0023_mission_control_review_history",
+      "breakpoints": true
     }
   ]
 }
