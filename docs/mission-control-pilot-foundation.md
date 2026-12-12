@@ -1,6 +1,6 @@
-# Mission Control synthetic pilot foundation
+# Mission Control pilot foundation
 
-The synthetic Snowy Cabin pilot needs exact-version batch decisions and deterministic export verification. The draft includes the isolated database migration, review transaction, durable outbox and export worker. Its end-to-end persistence test runs on a disposable local PostgreSQL database with synthetic bytes. The pilot deployment, dedicated runtime database role, private Blob store, queue and test identities must be verified before an integration run against the intended pilot environment.
+See the [current operator and development guide](mission-control-review-pilot.md) for the combined PR, Neon migration status and release checks.
 
 ## Implemented behavior
 
@@ -11,48 +11,8 @@ The synthetic Snowy Cabin pilot needs exact-version batch decisions and determin
 - The private Blob adapter requires a matching explicit pilot store and token and rejects the shared environment's Blob store. Source reads stay in the exact version's private path and are byte-bounded. Export writes do not overwrite existing objects. Verification reads from the origin. Backup and phone testing remain separate.
 - The outbox can send deduplicated wake-ups through the `snowy-cabin-pilot` queue on Wuff's existing QStash account. The internal export callback is disabled by default and verifies signed payloads against the explicitly configured pilot HTTPS URL before trying the pilot database or Blob store. It responds with a retryable status for a busy worker or transient storage failure. Scheduling a recovery sweep and invoking dispatch from the approval surfaces remain deployment work.
 
-## Production isolation and operator handoff
+## Worker configuration
 
-The [generated Drizzle migration](../packages/db/migrations/0022_mission_control_pilot.sql) creates only `mission_control_pilot` objects. It adds no tables or state to existing Wuff and Neon Auth schemas. Tim must review the exact migration and verify production migration history through 0021 before an operator applies 0022 with the existing direct-connection Drizzle runner. The [runtime grants](../scripts/mission-control/grant-pilot-runtime.sql) are applied by the operator after creating an ordinary login role named `mission_control_pilot_runtime` with SQL. Keep passwords in secret bindings. Provision the role without inherited administrative or broad read/write grants. The grant script does not change any shared-schema grants.
+The existing Wuff production project supplies Vercel OIDC, Neon Auth and Wuff's shared QStash account. The dedicated private Blob store isolates artwork from task images. The callback requires production mode and an exact HTTPS match between MISSION_CONTROL_PILOT_ORIGIN and WUFF_ORIGIN. The worker verifies QSTASH_CURRENT_SIGNING_KEY or QSTASH_NEXT_SIGNING_KEY against the callback URL. The dispatch adapter takes the QStash base URL and token explicitly. Keep the dedicated queue separate from reminders. The shared account also shares quota and key rotation.
 
-| Pilot setting                                                           | Expected value                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MISSION_CONTROL_DATABASE_URL`                                          | Neon connection for `mission_control_pilot_runtime` with TLS. The application rejects other roles, schema/database create permissions and table access outside the pilot schema. The migration operator uses a separate connection.                                                                                                                                                                                  |
-| `MISSION_CONTROL_PILOT_ORIGIN`, `WUFF_ORIGIN`                           | Both `https://wuff-todo.vercel.app`: the pilot runs inside the existing Wuff project. The QStash callback is `/api/internal/mission-control-pilot/exports`.                                                                                                                                                                                                                                                          |
-| `MISSION_CONTROL_BLOB_STORE_ID`                                         | ID of the dedicated private store `wuff-mission-control-pilot` (Frankfurt), set by connecting it to `wuff-todo` (Production) with prefix `MISSION_CONTROL_BLOB`. There is no read/write token: the worker authenticates with the function's OIDC token (`x-vercel-oidc-token` header, or `VERCEL_OIDC_TOKEN` locally) and refuses to run without one, so the SDK cannot fall back to Wuff's `BLOB_READ_WRITE_TOKEN`. |
-| `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Existing Wuff QStash bindings, shared with reminders. No pilot-specific QStash variables.                                                                                                                                                                                                                                                                                                                            |
-| `MISSION_CONTROL_PILOT_ENABLED`                                         | Set to `true` only after verifying the private deployment, restricted grants and storage/queue destinations.                                                                                                                                                                                                                                                                                                         |
-
-The dispatch adapter accepts the QStash base URL and token explicitly and publishes to its own `snowy-cabin-pilot` queue. The caller that binds those values, invokes dispatch after an approved transaction and runs recovery has not been wired yet. Keep the existing reminder queue and keys separate. The ordinary runtime role cannot alter seeded pilot accounts, batch membership or original version rows. Tim's operator will seed the synthetic records through a reviewed provisioning step once the test identities, source upload path and recipe have been agreed.
-
-## API, MCP and connections
-
-The internal QStash callback handles worker execution only. The owner review UI, authorized HTTP and MCP batch reads and writes, and the isolated Wuff identity and OAuth setup remain next. The web and MCP adapters will call the same transactional review service. Owner decisions require dedicated consent and explicit confirmation in MCP. The owner reviews images in the web studio, while tools support exact-version reads and a browser handoff without an embedded review UI in the pilot.
-
-No production data, deployment or provider operations were performed by this source draft. Hosted ChatGPT, cross-surface parity and operational isolation remain integration gates.
-
-## Verification coverage
-
-- `tests/mission-control-pilot.test.ts` covers mixed decisions, Approve All, owner access, stale snapshots, receipt replay, conflicts, rollback and revocation using a synthetic transaction adapter. Export checks use PNG bytes written to a temporary directory, including retry, mismatched source and outputs, path collisions, colour profile, alpha, and crop placement after orientation.
-- `tests/mission-control/worker-delivery.test.ts` covers signed delivery with key rotation, tampering and wrong URL rejection, as well as immutable private source readback with a mocked Blob provider.
-- `tests/mission-control/persistence.integration.test.ts` targets a fresh loopback-only PostgreSQL database named `mission_pilot_test`. Start a disposable PostgreSQL 17 container with that database, then set `MISSION_CONTROL_TEST_PORT` to its mapped loopback port and run `node --import tsx --test tests/mission-control/persistence.integration.test.ts`. The test applies only migration 0022 and the runtime grants to the disposable database. It covers denial of shared Wuff and auth access, transaction and outbox persistence, concurrent claim and retry, verified readback through local staging, and cancellation on a superseding review.
-
-## Hosting decision (December 11, 2026)
-
-Tim chose to run the pilot inside the existing `wuff-todo` Vercel project rather than a separate project:
-
-- **Origin:** the pilot uses `https://wuff-todo.vercel.app`. The worker URL check now requires only an exact HTTPS origin.
-- **QStash:** the pilot reuses Wuff's QStash account and signing keys. Isolation comes from the separate `snowy-cabin-pilot` queue and URL-bound signatures: a reminder delivery signed with the same keys does not verify on the pilot callback. Reminders and the pilot share quota and key rotation.
-- **Blob:** the pilot keeps a dedicated private store (`wuff-mission-control-pilot`, `store_JwHjLSDeS9u9oGss`, Frankfurt), because Blob credentials grant whole-store access. It is connected to Production only and authenticates through OIDC.
-- **Auth:** the pilot uses production Neon Auth. Synthetic pilot identities become production accounts and must be disabled after the pilot.
-
-`MISSION_CONTROL_PILOT_ENABLED` stays unset in production until the restricted grants, storage and queue destinations are verified.
-
-## Hosting audit follow-up
-
-Tim selected the existing Wuff production project, the shared Wuff QStash account with the dedicated queue and URL-bound signatures, the separate OIDC Blob store, and production Neon Auth. The worker now also requires Vercel's production deployment mode. Future HTTP and MCP adapters must require current Wuff admission in addition to the pilot account check. Disable the synthetic production accounts when the pilot ends.
-
-- The pilot migration remains in the shared Drizzle migration history. Drizzle Kit reads the pilot schema separately from the table registry used by Wuff's shared runtime connection. The restricted role can insert only the approval ID into the job and outbox tables.
-- Corrupt sources and deterministic export failures are recorded as verification failures. Private staging is namespaced by the pinned recipe, source and renderer versions, so abandoned output from a previous renderer does not block a retry. The hosted timeout still needs verification with a representative batch.
-- The privilege guard still runs in each transaction so grant drift is detected on a reused connection. The export path keeps the separate batch lock and state read so it sees changes committed while waiting for the lock under PostgreSQL Read Committed.
-- The production read-only catalog check found no pilot schema or runtime login. Verify effective grants with the actual restricted login after provisioning and before enabling the pilot. Keep the existing worker gate closed until then.
+Use the restricted Neon login for the pilot schema. The separate Drizzle migration schema includes pilot objects without adding them to the shared runtime registry. Check actual deployment credentials, grants and timeouts before enabling workers. Never use the operator connection at runtime.

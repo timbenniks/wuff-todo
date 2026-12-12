@@ -1,3 +1,7 @@
+import {
+  missionControlModule,
+  missionSection,
+} from "@wuff/contracts/modules/mission-control";
 import { safeNotificationPath } from "@wuff/contracts/modules/totake/notification";
 // Accept only local routes that we explicitly support after sign-in.
 export function signInReturnPath(value?: string) {
@@ -14,6 +18,8 @@ export function signInReturnPath(value?: string) {
       "/lists",
       "/totake",
       "/notes",
+      "/mission-control",
+      "/settings/mission-control",
       "/settings/notes",
       "/settings",
       "/settings/reminders",
@@ -40,6 +46,12 @@ export function signInReturnPath(value?: string) {
       value,
     ) ||
     /^\/notes\?filter=(?:all|pinned|shared|archived|trash)$/.test(value)
+  )
+    return value;
+  const missionPrefix = missionControlModule.href + "/";
+  if (
+    value.startsWith(missionPrefix) &&
+    missionSection(value.slice(missionPrefix.length).split("/"))
   )
     return value;
   if (/^\/tasks\/(?:[a-f0-9-]{36}|WUFF-[1-9][0-9]{0,9})$/i.test(value))

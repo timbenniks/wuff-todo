@@ -16,6 +16,7 @@ export type BatchSnapshot = {
   ownerId: string;
   revision: number;
   items: ReadonlyArray<{
+    title?: string;
     artworkId: string;
     versionId: string;
     sourceDigest: string;

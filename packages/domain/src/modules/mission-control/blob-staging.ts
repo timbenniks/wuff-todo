@@ -221,3 +221,37 @@ export function createPilotSourceReader(
     return readExactBytes(result.stream, size, "source_mismatch");
   };
 }
+
+// Decorative WebP derivatives are stored separately from review originals.
+// Never accept a caller-supplied path or fall back to the shared task store.
+export async function readStudioDecoration(
+  config: PilotBlobConfig,
+  filename: string,
+) {
+  if (
+    !/^(?:botanical|corgis|crown|flourish|navigation|season-companion|season-(?:daylight|midnight)(?:-small)?|sidebar-flourish|sleeping-kitty|snowy-cabin|studio|workspace-(?:daylight|midnight))\.webp$/.test(
+      filename,
+    )
+  )
+    return null;
+  const path = "mission-control/theme/" + filename;
+  const result = await get(path, {
+    ...pilotBlobCredentials(config),
+    access: "private",
+  });
+  if (!result || result.statusCode !== 200) return null;
+  const { size, pathname } = result.blob;
+  if (
+    pathname !== path ||
+    !Number.isInteger(size) ||
+    size <= 0 ||
+    size > 2 * 1024 * 1024
+  ) {
+    await result.stream.cancel().catch(() => {});
+    return null;
+  }
+  const bytes = await readExactBytes(result.stream, size, "invalid_decoration");
+  if (Buffer.from(bytes.subarray(8, 12)).toString("ascii") !== "WEBP")
+    return null;
+  return bytes;
+}

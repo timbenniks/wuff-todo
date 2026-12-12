@@ -174,3 +174,36 @@ export const pilotReviewReceipts = missionPilot.table(
   },
   (t) => [primaryKey({ columns: [t.actorId, t.operationId] })],
 );
+
+// Append-only evidence for browser drafts and final owner confirmation.
+// The immutable snapshot holds ordered version IDs, digests and feedback.
+// One submitted record can be retrieved as a grouped revision request.
+export const pilotReviewHistory = missionPilot.table(
+  "review_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => pilotBatches.id),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => pilotAccounts.id),
+    operationId: uuid("operation_id").notNull(),
+    revision: integer("revision").notNull(),
+    snapshotId: text("snapshot_id").notNull(),
+    submitted: boolean("submitted").notNull(),
+    manifest: jsonb("manifest").notNull(),
+    items: jsonb("items").notNull(),
+    createdAt: time("created_at"),
+  },
+  (t) => [
+    unique("pilot_history_revision").on(t.batchId, t.revision),
+    unique("pilot_history_operation").on(t.actorId, t.operationId),
+    check("pilot_history_positive_revision", sql`${t.revision} > 0`),
+    check("pilot_history_snapshot", sql`${t.snapshotId} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "pilot_history_complete",
+      sql`jsonb_typeof(${t.manifest}) = 'array' and jsonb_typeof(${t.items}) = 'array' and jsonb_array_length(${t.manifest}) between 1 and 100 and jsonb_array_length(${t.items}) = jsonb_array_length(${t.manifest})`,
+    ),
+  ],
+);

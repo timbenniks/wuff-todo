@@ -13,6 +13,7 @@ import type {
 } from "./save-review";
 
 type BatchItemRow = {
+  title: string;
   artwork_id: string;
   version_id: string;
   source_digest: string;
@@ -38,7 +39,7 @@ function savedReview(row: BatchItemRow): ArtworkReview {
   return { verdict: "pending" };
 }
 
-function transactionAdapter(client: PilotClient): BatchReviewTransaction {
+export function transactionAdapter(client: PilotClient): BatchReviewTransaction {
   return {
     async lockOperation(actorId, operationId) {
       await client.query(
@@ -66,7 +67,7 @@ function transactionAdapter(client: PilotClient): BatchReviewTransaction {
       if (!batch) return null;
       const { rows } = await client.query<BatchItemRow>(
         `
-        SELECT i.artwork_id, i.version_id, v.source_digest, v.recipe,
+        SELECT v.title, i.artwork_id, i.version_id, v.source_digest, v.recipe,
                d.verdict, d.approval_id, d.instructions
         FROM mission_control_pilot.batch_items i
         JOIN mission_control_pilot.artwork_versions v
@@ -86,6 +87,7 @@ function transactionAdapter(client: PilotClient): BatchReviewTransaction {
         ownerId: batch.owner_id,
         revision: batch.revision,
         items: rows.map((row) => ({
+          title: row.title,
           artworkId: row.artwork_id,
           versionId: row.version_id,
           sourceDigest: row.source_digest,
