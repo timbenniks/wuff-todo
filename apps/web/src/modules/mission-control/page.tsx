@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import { readApprovedGallery } from "@wuff/domain/modules/mission-control/blob-staging";
+import { ownerGallery, approvedGallery } from "./approved-gallery";
 import { reviewsEnabled, reviewDataset } from "./production-review";
 import { notFound } from "next/navigation";
 import { idSchema } from "@wuff/contracts";
@@ -91,6 +94,38 @@ async function AuthorizedWorkspace({
     } else {
       const status = (list.reason as { status?: number } | null)?.status;
       if (status !== 403 && status !== 404) data.source = "error";
+    }
+  }
+  const gallery = ownerGallery(actor.id, process.env.MISSION_CONTROL_GALLERY);
+  if (gallery) {
+    // Never overwrite an existing list checkpoint or mix two collections.
+    data.collection ??= gallery.checkpoint;
+    const checkpoint = data.collection;
+    if (
+      (craftsPage === "collection-overview" ||
+        craftsPage === "collection-artwork") &&
+      checkpoint.name === gallery.checkpoint.name &&
+      checkpoint.date === gallery.checkpoint.date
+    ) {
+      try {
+        const blob = await readApprovedGallery(
+          {
+            storeId: process.env.MISSION_CONTROL_BLOB_STORE_ID ?? "",
+            oidcToken:
+              (await headers()).get("x-vercel-oidc-token") ??
+              process.env.VERCEL_OIDC_TOKEN ??
+              "",
+          },
+          gallery.digest,
+        );
+        const items = approvedGallery(blob, checkpoint);
+        data.approvedArtwork =
+          craftsPage === "collection-overview" ? items?.slice(0, 5) : items;
+        if (!items)
+          console.warn("Mission Control gallery failed verification.");
+      } catch {
+        console.warn("Mission Control gallery unavailable.");
+      }
     }
   }
   if (

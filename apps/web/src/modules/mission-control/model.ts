@@ -213,6 +213,7 @@ export type Workspace = {
   tasks: Task[];
   reminders: Reminder[] | null;
   review?: ReviewDataset;
+  approvedArtwork?: ReviewDataset["approvedArtwork"];
   collection?: {
     name: string;
     approved: number;

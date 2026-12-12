@@ -723,7 +723,9 @@ export function CraftsWorkspace({
           base={base}
           collection={entries[0]}
           checkpoint={workspace.collection}
-          artwork={workspace.review?.approvedArtwork}
+          artwork={
+            workspace.approvedArtwork ?? workspace.review?.approvedArtwork
+          }
           tasks={craftsTasks(workspace.tasks, "production")}
           today={today}
         />
