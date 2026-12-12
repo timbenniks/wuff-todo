@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { get, head, list, put } from "@vercel/blob";
 import { AppError } from "@wuff/contracts";
@@ -28,7 +29,11 @@ type BlobTransport = {
   ) => Promise<{ hasMore: boolean; blobs: Array<{ pathname: string }> }>;
   get: (
     path: string,
-    options: BlobCredentials & { access: "private"; useCache: false },
+    options: BlobCredentials & {
+      access: "private";
+      useCache: false;
+      abortSignal?: AbortSignal;
+    },
   ) => Promise<
     | { statusCode: 304 }
     | {
@@ -254,4 +259,34 @@ export async function readStudioDecoration(
   if (Buffer.from(bytes.subarray(8, 12)).toString("ascii") !== "WEBP")
     return null;
   return bytes;
+}
+
+// A content-addressed, read-only snapshot of thumbnails, separate from review sources.
+export async function readApprovedGallery(
+  config: PilotBlobConfig,
+  digest: string,
+  fetchBlob: BlobTransport["get"] = get,
+) {
+  const path =
+    "mission-control/galleries/" + artworkDigest.parse(digest) + ".json";
+  const result = await fetchBlob(path, {
+    ...pilotBlobCredentials(config),
+    access: "private",
+    useCache: false,
+    abortSignal: AbortSignal.timeout(6000),
+  });
+  if (!result || result.statusCode !== 200) return null;
+  const { pathname, size } = result.blob;
+  if (
+    pathname !== path ||
+    !Number.isInteger(size) ||
+    size <= 0 ||
+    size > 2 * 1024 * 1024
+  ) {
+    await result.stream.cancel().catch(() => {});
+    return null;
+  }
+  const bytes = await readExactBytes(result.stream, size, "invalid_gallery");
+  if (createHash("sha256").update(bytes).digest("hex") !== digest) return null;
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 }
