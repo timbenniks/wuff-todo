@@ -16,6 +16,14 @@ export const missionControlModule = {
   theme: "lavender",
   permissions: [
     {
+      scope: "mission:read",
+      label: "Mission Control: read workspace choices and collection names",
+    },
+    {
+      scope: "mission:manage",
+      label: "Mission Control: change your dashboard sources",
+    },
+    {
       scope: "reviews:read",
       label: "Mission Control: read owned batches, decisions and feedback",
     },
@@ -31,6 +39,20 @@ export const missionControlModule = {
   integrations: [{ moduleId: "todo", scopes: ["lists:read"] }],
   mcpGroups: [{ id: "mission-control", title: "Mission Control", order: 90 }],
   mcpTools: [
+    {
+      id: "get_mission_control_settings",
+      group: "mission-control",
+      title: "Read workspace settings",
+      scopes: ["mission:read", "lists:read"],
+      control: false,
+    },
+    {
+      id: "update_mission_control_settings",
+      group: "mission-control",
+      title: "Change workspace settings",
+      scopes: ["mission:read", "mission:manage", "lists:read"],
+      control: false,
+    },
     {
       id: "list_artwork_reviews",
       group: "mission-control",

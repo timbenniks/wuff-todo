@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./modules/mission-control/review": "./src/modules/mission-control/review.ts",
+    "./modules/mission-control/settings": "./src/modules/mission-control/settings.ts",
     ".": "./src/index.ts",
     "./totake/*": "./src/modules/totake/engine/*.ts",
     "./modules": "./src/modules.ts",

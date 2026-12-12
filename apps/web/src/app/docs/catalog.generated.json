@@ -536,6 +536,16 @@
     ]
   },
   {
+    "source": "packages/ui/src/modules/totake/RegisteredItems.tsx",
+    "module": "@wuff/ui/modules/totake/RegisteredItems",
+    "components": [
+      {
+        "name": "RegisteredItems",
+        "signature": "export function RegisteredItems({\n  state,\n  stockFilter,\n  clearStockFilter,\n  onEdit,\n  onAdjust,\n  prepare,\n  close,\n  save,\n}: {\n  state: TotakeState;\n  stockFilter: string[] | null;\n  clearStockFilter: () => void;\n  onEdit: (treatment: Treatment) => void;\n  onAdjust: (id: string, kind: \"add\" | \"correct\") => void;\n  prepare: () => void;\n  close: () => void;\n  save: (action: TotakeAction) => Promise<string | null>;\n})"
+      }
+    ]
+  },
+  {
     "source": "packages/ui/src/modules/totake/ReminderTimeEditor.tsx",
     "module": "@wuff/ui/modules/totake/ReminderTimeEditor",
     "components": [

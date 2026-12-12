@@ -17,11 +17,22 @@ const gallery = z.strictObject({
 export function approvedGallery(
   input: unknown,
   checkpoint: NonNullable<Workspace["collection"]>,
+  expected?: { title: string; version: string; versionId: string }[],
 ) {
   const parsed = gallery.safeParse(input);
   if (!parsed.success) return;
   const { name, date, artwork } = parsed.data;
   if (
+    (expected &&
+      (expected.length !== artwork.length ||
+        !expected.every((row) =>
+          artwork.some(
+            (item) =>
+              item.versionId === row.versionId &&
+              item.title === row.title &&
+              item.version === row.version,
+          ),
+        ))) ||
     name !== checkpoint.name ||
     date !== checkpoint.date ||
     artwork.length !== checkpoint.approved ||
