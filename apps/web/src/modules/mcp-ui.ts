@@ -5,7 +5,7 @@ import { empireModules } from "@wuff/contracts";
 import type { EmpireAppId, TotakeSnapshot } from "@wuff/contracts";
 import type { McpViewRuntime, McpView } from "@/mcp-app/runtime";
 export function createModuleMcpViews(runtime: McpViewRuntime): McpView[] {
-  const views = {
+  const views: Partial<Record<EmpireAppId, McpView>> = {
     notes: {
       matches: (data) => Boolean(data.notes || data.note || data.notesSettings),
       render: (data) => renderNotesMcp(runtime, data),
@@ -20,6 +20,6 @@ export function createModuleMcpViews(runtime: McpViewRuntime): McpView[] {
           data.totakeCanWrite !== false,
         ),
     },
-  } satisfies Record<EmpireAppId, McpView>;
-  return empireModules.map((module) => views[module.id]);
+  };
+  return empireModules.flatMap((module) => views[module.id] ?? []);
 }

@@ -14,3 +14,8 @@ node_modules
 docs/screenshots
 test-results
 playwright-report
+
+# Cloud-only rehearsal routes and artwork
+apps/web/src/app/mission-control-preview/
+apps/web/public/mission-control-preview-art/
+apps/web/public/mission-control-art/

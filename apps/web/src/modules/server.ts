@@ -1,3 +1,8 @@
+import {
+  productionReview,
+  reviewsEnabled,
+} from "./mission-control/production-review";
+import { registerReviewMcp } from "./mission-control/review-adapters";
 import { registerNotesMcp } from "./notes/mcp";
 import { processGithubJobs, processAgentJobs } from "@wuff/domain/modules/todo";
 import { empireModules } from "@wuff/contracts";
@@ -6,6 +11,12 @@ import { registerTotakeMcp } from "./totake/mcp";
 import type { EmpireAppId } from "@wuff/contracts";
 import type { ModuleMcpContext } from "@/lib/mcp-context";
 export const moduleServers = {
+  "mission-control": {
+    registerMcp: (context) => {
+      if (reviewsEnabled()) registerReviewMcp(context, productionReview);
+    },
+    background: [],
+  },
   notes: { registerMcp: registerNotesMcp, background: [] },
   todo: {
     registerMcp: registerTodoMcp,

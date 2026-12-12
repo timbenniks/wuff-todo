@@ -1,3 +1,4 @@
+import { missionControlModule } from "./modules/mission-control/manifest";
 import { notesModule } from "./modules/notes/manifest";
 import { notesMcpTools } from "./modules/notes/mcp-catalog";
 import { todoMcpTools } from "./modules/todo/mcp-catalog";
@@ -15,4 +16,5 @@ export const empireModules = createModuleRegistry([
   { ...todoModule, mcpTools: todoMcpTools },
   { ...totakeModule, mcpTools: totakeMcpTools },
   { ...notesModule, mcpTools: notesMcpTools },
+  missionControlModule,
 ] as const);

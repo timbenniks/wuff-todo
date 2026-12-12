@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema.ts"
+    "./schema": "./src/schema.ts",
+    "./modules/mission-control/database": "./src/modules/mission-control/database.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
