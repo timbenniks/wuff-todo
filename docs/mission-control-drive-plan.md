@@ -23,23 +23,38 @@ Workflow_ (private, December 13), plus the flow agreed with Tim.
 
 ## Folder and naming convention
 
+Proposed for new collections, built on what Joreel already does in Cat Logic
+(spike finding 17). Existing collections keep their folder names: Wuff binds
+folders by ID, so names are only a convention.
+
 ```
-App Icon Studio/
-  <Collection>/
-    1 Candidates/             <Collection-Slug>_<App>_v<NNN>.png
-    2 Revisions Requested/
-    3 Approved/
-    9 Archive/                superseded versions
-    References/               masters, rules (linked, not parsed)
-    <checklist Sheet>
+<Collection>/                          collection root, bound once in Wuff
+  <Collection> app icon list           checklist Sheet (her columns, unchanged)
+  1 Candidates/                        ChatGPT saves new renders here
+  2 Revisions Requested/               move here = needs changes
+  3 Approved/                          move here = approved
+  9 Replaced/                          older approved versions (Wuff moves them)
+  References/                          rules, masters, style refs (not parsed)
+  …anything else                       marketing, wallpapers, backups: ignored
 ```
 
-- `Cat-Logic_Gmail_v003.png` → collection prefix `Cat-Logic`, app `Gmail`, version 3.
-- Stage folders are bound **by Drive folder ID** in collection settings, so Joreel
-  may rename them without breaking anything. Wuff can create the standard set.
-- A file that does not parse, sits in the wrong collection, or is outside the
-  stage folders goes to **Needs attention** with a suggested fix. Nothing is
-  dropped, nothing fails silently.
+Filename: `<Collection-Slug>-<App-Slug>-v<NNN>-1024.png`, for example
+`Cat-Logic-Gmail-v003-1024.png`.
+
+- **App slug** comes from the Sheet's `App or function` cell: drop text in
+  brackets, `&` → `and`, `+` → `Plus`, remove apostrophes, every other run of
+  non-letters/digits → `-`. `McDonald's` → `McDonalds`, `Disney+` →
+  `Disney-Plus`, `Mail (generic)` → `Mail`. Wuff shows the expected filename per
+  row so ChatGPT and Joreel never guess.
+- **Version** is three digits, per app, never reused. A revision is a new file
+  with the next number; the old one is never overwritten.
+- **One file, one journey.** The candidate is saved under its final name and
+  moves through the stage folders; no copies, no suffixes like `-Review`.
+- **Wuff can create the whole set** (root, stage folders, Sheet from template)
+  with one "New collection" action, and binds the IDs immediately.
+- A file that does not parse, sits in the wrong collection, or has no matching
+  Sheet row goes to **Needs attention** with a suggested fix. Nothing is dropped,
+  nothing fails silently. An app ↔ row link, once confirmed, is stored.
 
 ## What exists and what we reuse
 
@@ -198,3 +213,112 @@ branch, never production.
    everything else stays hers.
 4. Should Joreel's Todo tasks (WUFF-283/284/285) link to collections, or stay
    independent? Default: independent; link later if asked.
+
+## Spike findings (December 14, in progress)
+
+Probe: `scripts/spike/google-drive-probe.mjs` (spike only, not for merge), Testing
+mode, scopes `drive` + `spreadsheets`, Tim's account.
+
+1. OAuth with PKCE and `access_type=offline` returns a refresh token; access
+   tokens last 1 hour. Test users: Tim and Joreel.
+2. `sha256Checksum` is present on every PNG (23/23), including a file uploaded by
+   the API a moment earlier. Approval can bind to the checksum without downloading.
+3. File names are not unique (six `final-green-park.png` in one folder): bind by
+   Drive file ID, never by name.
+4. `changes.list` coalesces: upload → move → rename within a minute arrived as
+   **one** change carrying only the current state (new parent, new name). Drive
+   does not say "moved from A to B". Wuff must diff each change against its own
+   stored parent/name/revision to derive the event. The files table in this plan
+   is therefore required, not optional.
+5. Folder changes carry their parent, so stage folders can be bound by ID.
+6. `lastModifyingUser` is the account, not the client: an API upload with
+   Tim's grant shows Tim as the modifier. ChatGPT writing with Joreel's Google account
+   will look like Joreel. Source attribution needs filename/folder rules, not
+   the Drive user.
+7. Privacy: the full `drive` scope lists everything in the account (private
+   files and files others shared). Workers must filter to bound collection folders
+   before storing anything; still to compare with `drive.file`.
+
+### Webhook run (December 14, cloudflared quick tunnel, channel stopped after)
+
+8. `changes.watch` to a plain HTTPS URL works: no domain verification needed.
+   Channel token arrives in `X-Goog-Channel-Token`; a forged POST without it
+   was rejected by the listener.
+9. Latency, change → notification: API move 0.9 s; move in the Drive UI ~2 s;
+   trash ~5 s; hand edit in the Sheets UI ~7 s. Fast enough for "live".
+10. Notifications batch and coalesce: an overwrite followed by a trash 9 s later
+    produced one notification and one change (new revision + `trashed=true`).
+    Overwrite changes `headRevisionId` (and checksum), so it is detectable.
+11. Many notifications carry no new changes (`0 change(s)`), and parent folders
+    get their own change entries when children move or Sheets are opened.
+    The handler must be cheap: verify token, enqueue/debounce one job, return 200.
+12. The `sync` message arrived ~2 minutes late and after real changes. Do not
+    depend on message ordering; the stored page token is the only truth.
+13. A cell write through the Sheets API produced no Drive change within 90 s;
+    a hand edit did (~7 s). Wuff knows about its own writes anyway, so this only
+    matters for the daily reconcile.
+14. With the full `drive` scope the channel fires for every change in the whole
+    account, not just Mission Control folders. That is invocation cost and noise:
+    an argument for `drive.file`, or a dedicated Google account/shared drive for
+    production art.
+
+Still to test: `drive.file` + Picker visibility of ChatGPT-written files, and whether a dedicated Google account for production art is acceptable (shared drives, which would narrow `changes.watch` via `driveId`, need Google Workspace; all test users are personal Gmail).
+
+### Real collection check (December 14, Cat Logic, read-only)
+
+15. Owner is Joreel's own Google account; Tim has edit access via sharing. The
+    Google account Wuff connects must own or be shared on every collection root.
+16. Checklist is a native Google Sheet (two-way sync possible). Tab
+    `Icon checklist`: `App or function, Priority, Progress, Category, Icon concept,
+Export checked, Phone checked, Source, Notes` (339 rows, all `Ready`). Second
+    tab `Ideas to assess` must be ignored by the mapping.
+17. Existing naming is already strict: `Cat-Logic-<App>-v<NNN>-1024.png`, 338 of
+    339 approved PNGs match (stray: `Cat-Logic-Gmail-v002-Review.png`). Adopt
+    this convention instead of the underscore form proposed above.
+18. Folders today: `Approved Finished Icons/` (339) with `Replaced artwork/`
+    (60 older versions = archive). No candidate/revision folders exist in a
+    finished collection; review currently happens outside Drive (ZIPs).
+19. Filename app ↔ Sheet row matching by slug: 320/339. Misses come from
+    `(generic)` suffixes, `Disney+`, apostrophes (`McDonald's`) and files with no
+    row. Fuzzy matching is not enough: store an explicit app ↔ row link, propose
+    matches, and let Joreel confirm unmatched ones once (needs-attention list).
+20. The root also holds out-of-scope folders (wallpapers, marketing, backups,
+    ZIPs). Wuff only indexes bound stage folders and ignores everything else.
+21. All 339 approved PNGs have `sha256Checksum`.
+
+### `drive.file` check (December 14)
+
+22. Requesting scopes with `include_granted_scopes=true` silently merged the
+    earlier full `drive` grant into the new token. The probe now sends `false`;
+    the production flow must too, or scope tests and consent copy lie.
+23. With only `drive.file`, Wuff sees exactly the files its own OAuth client
+    created (template folders, Sheet, the API-uploaded spike PNG) and nothing
+    else: Cat Logic shows 0 items.
+24. A folder made in the Drive UI **inside a Wuff-created folder** is invisible
+    to `drive.file`. Being the parent's creator grants nothing on children, so
+    ChatGPT renders and Joreel's own uploads in `1 Candidates/` would be unseen.
+    `drive.file` cannot support "ChatGPT writes, Wuff listens" unless the Picker
+    folder grant covers future children (untested; needs a Picker API key).
+25. Recommendation: full `drive` scope (restricted), with the worker filtering to
+    bound collection roots (finding 7) and the app left unverified in
+    Production status (≤100 users, warning screen), which should end the 7-day
+    refresh-token expiry of Testing mode. Verify that last point before PR1.
+26. Picker test (`drive.file`, folder-select mode, key restricted to Picker API
+    and `http://localhost:3000/*`): picking `Wuff Spike` granted access to that
+    folder only (200). Its existing UI-made children `1 Candidates/` and
+    `3 Approved/` stayed 404, and listing the folder showed only the app-made
+    Sheet. A folder pick does not cascade to contents.
+
+**Spike decision:** `drive.file` cannot support files that ChatGPT or Joreel
+add. Use full `drive` + `spreadsheets`, filter to bound collection roots before
+storing anything, request scopes with `include_granted_scopes=false`, and move
+the OAuth app to unverified Production (≤100 users). The Picker key is not
+needed for that design and can be deleted.
+
+**Spike closed (December 14).** Remaining items, per Tim:
+
+- Production publishing and the 7-day refresh-token expiry: handled when
+  moving the OAuth app to Production; not blocking PR1.
+- ChatGPT saving to Drive: already works in Joreel's workflow.
+- Full candidate → revision → approved round: tested later with a new test
+  collection built from the template, not on live collections.
