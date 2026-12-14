@@ -6,7 +6,10 @@ export const missionControlModule = {
   href: "/mission-control",
   routes: ["/mission-control"],
   settingsHref: "/settings/mission-control",
-  settings: [["/settings/mission-control", "Workspace"]],
+  settings: [
+    ["/settings/mission-control", "Workspace"],
+    ["/settings/mission-control/google", "Google Drive"],
+  ],
   status: "available",
   description:
     "A personal overview of what needs attention and what’s underway.",
@@ -21,7 +24,8 @@ export const missionControlModule = {
     },
     {
       scope: "mission:manage",
-      label: "Mission Control: change your dashboard sources",
+      label:
+        "Mission Control: change your dashboard sources and disconnect Google Drive",
     },
     {
       scope: "reviews:read",
@@ -51,6 +55,20 @@ export const missionControlModule = {
       group: "mission-control",
       title: "Change workspace settings",
       scopes: ["mission:read", "mission:manage", "lists:read"],
+      control: false,
+    },
+    {
+      id: "get_mission_google_connection",
+      group: "mission-control",
+      title: "Read Google Drive connection",
+      scopes: ["mission:read"],
+      control: false,
+    },
+    {
+      id: "disconnect_mission_google",
+      group: "mission-control",
+      title: "Disconnect Google Drive",
+      scopes: ["mission:read", "mission:manage"],
       control: false,
     },
     {

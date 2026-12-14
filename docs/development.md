@@ -7,7 +7,6 @@ grants. No database/auth-managed table changes. See [retirement](native-retireme
 Earlier dated native implementation/release sections are historical and do not
 instruct current development.
 
-
 Updated: October 24, 2026
 
 ## Provisioned infrastructure
@@ -221,6 +220,20 @@ The native origin is fixed by its build mode. The explicit local configuration u
 Every user connects a personal Cursor API key under `/connections#cursor`. The server validates it and stores only AES-256-GCM ciphertext in `wuff_agent_accounts`, indexed by Wuff user ID. `CURSOR_TOKEN_SECRET` is the independent encryption key; keep it stable, server-only and securely backed up. No global `CURSOR_API_KEY` or owner-ID fallback remains.
 
 Tim’s previously supplied key was migrated into his production personal connection and the isolated Alex development connection. Readback/decryption matched before plaintext env entries and Vercel API-key/owner variables were removed. Production additive migrations 0011/0012 preserved existing user/list/task/member row counts and fingerprints (2/5/20/1), with no managed-auth writes. Vercel retains the hidden encryption secret. `/agents` redirects to `/connections`, preserving list context. No paid run or application deployment was performed.
+
+## Mission Control Google connection — December 14, 2026
+
+Each user connects their own Google account under Settings → Mission Control →
+Google Drive. The callback is `/api/google/callback`; the "Wuff Empire" OAuth
+client lists production and `http://localhost:3000` redirect URIs. Configure
+server-only `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_TOKEN_SECRET`
+(32+ random characters, stable per environment, never reused from GitHub or
+Cursor). Tokens are sealed with the shared helper in
+`packages/domain/src/platform/credentials.ts` and stored in
+`wuff_mission_google_accounts` (additive migration
+`0025_mission_google_connection.sql`). While the OAuth app is in Testing,
+refresh tokens expire after 7 days; see the
+[Drive plan](mission-control-drive-plan.md).
 
 ## Personal reminder setup — October 22
 

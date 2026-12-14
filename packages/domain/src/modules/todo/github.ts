@@ -1,11 +1,6 @@
 import { reviewState, checkState } from "./github-pr-policy";
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  randomBytes,
-  createSign,
-} from "node:crypto";
+import { createHash, randomBytes, createSign } from "node:crypto";
+import { openJson, sealJson } from "../../platform/credentials";
 import { database } from "@wuff/db";
 import {
   AppError,
@@ -37,34 +32,13 @@ function setting(name: string) {
     fail("github_unconfigured", "GitHub connection is not configured yet.", 503)
   );
 }
-function seal(value: unknown) {
-  const iv = randomBytes(12),
-    cipher = createCipheriv(
-      "aes-256-gcm",
-      Buffer.from(hash(setting("GITHUB_TOKEN_SECRET")), "hex"),
-      iv,
-    );
-  const bytes = Buffer.concat([
-    cipher.update(JSON.stringify(value)),
-    cipher.final(),
-  ]);
-  return Buffer.concat([iv, cipher.getAuthTag(), bytes]).toString("base64url");
-}
-function unseal<T>(value: string): T {
-  const bytes = Buffer.from(value, "base64url"),
-    cipher = createDecipheriv(
-      "aes-256-gcm",
-      Buffer.from(hash(setting("GITHUB_TOKEN_SECRET")), "hex"),
-      bytes.subarray(0, 12),
-    );
-  cipher.setAuthTag(bytes.subarray(12, 28));
-  return JSON.parse(
-    Buffer.concat([
-      cipher.update(bytes.subarray(28)),
-      cipher.final(),
-    ]).toString(),
-  );
-}
+const githubKey = {
+  env: "GITHUB_TOKEN_SECRET",
+  code: "github_unconfigured",
+  message: "GitHub connection is not configured yet.",
+};
+const seal = (value: unknown) => sealJson(githubKey, value);
+const unseal = <T>(value: string) => openJson<T>(githubKey, value);
 async function tx<T>(fn: (client: Client) => Promise<T>) {
   const c = await db().connect();
   try {

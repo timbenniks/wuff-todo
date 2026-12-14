@@ -12,7 +12,7 @@ than copying an entire app or adding a plugin loader.
 | Contracts and rules      | `packages/contracts/src/modules/<id>/`                              | Actor/error/ID, account, notification and design contracts in `platform/`                                               |
 | Database                 | `packages/db/src/modules/<id>/schema.ts`                            | `schema.ts` composes tables; one migration chain and connection                                                         |
 | Domain                   | `packages/domain/src/modules/<id>/`                                 | Shared admission, transactions, notification delivery and settings orchestration in `platform/`                         |
-| Shared web/MCP UI     | `packages/ui/src/modules/<id>/`                                     | UI primitives, account-pinned API and platform runtime                                                                  |
+| Shared web/MCP UI        | `packages/ui/src/modules/<id>/`                                     | UI primitives, account-pinned API and platform runtime                                                                  |
 | Website                  | `apps/web/src/modules/<id>/pages`, `api`, `web`                     | Thin Next route entry points preserve public URLs and framework configuration                                           |
 | MCP                      | Product `mcp.ts` and `mcp-app.ts`                                   | Transport, authenticated actor, scope/tool filtering, resource packaging and shared embedded controls                   |
 | Dashboard                | Product `dashboard.tsx`                                             | Layout and choice filtering; typed UI registry in `apps/web/src/modules/ui.ts`                                          |
@@ -117,4 +117,12 @@ never moves tasks, changes membership, creates reviews or starts processing.
 The settings API and MCP tools use separate Mission Control permissions plus
 Todo list read access. An operator imports an independently verified collection
 before it appears for its owner. Counts reflect the dated import. No continuous
-Drive or checklist synchronization is implied.
+Drive or checklist synchronization is implied yet.
+
+Settings → Mission Control → Google Drive connects the member's own Google
+account (full Drive + Sheets, `include_granted_scopes=false`). Status
+(`mission:read`) and disconnect (`mission:manage`) match across
+`/api/v1/mission-control/google` and the `get_mission_google_connection` /
+`disconnect_mission_google` tools. Connecting needs the browser consent screen,
+so MCP returns a settings link instead. Tokens never leave the domain layer;
+a revoked grant shows as `needs_reconnect`.
