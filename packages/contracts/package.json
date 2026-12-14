@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./modules/mission-control/google": "./src/modules/mission-control/google.ts",
     "./modules/mission-control/review": "./src/modules/mission-control/review.ts",
     "./modules/mission-control/settings": "./src/modules/mission-control/settings.ts",
     ".": "./src/index.ts",

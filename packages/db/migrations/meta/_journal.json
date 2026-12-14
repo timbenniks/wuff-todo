@@ -176,6 +176,13 @@
       "when": 1797110664241,
       "tag": "0024_mission_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797273720211,
+      "tag": "0025_mission_google_connection",
+      "breakpoints": true
     }
   ]
 }

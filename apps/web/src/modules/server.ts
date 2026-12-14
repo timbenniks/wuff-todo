@@ -1,4 +1,6 @@
 import { registerSettingsMcp } from "./mission-control/settings-adapters";
+import { registerGoogleMcp } from "./mission-control/google-adapters";
+import { appOrigin } from "../lib/config";
 import {
   productionReview,
   reviewsEnabled,
@@ -15,6 +17,7 @@ export const moduleServers = {
   "mission-control": {
     registerMcp: (context) => {
       registerSettingsMcp(context);
+      registerGoogleMcp(context, appOrigin);
       if (reviewsEnabled()) registerReviewMcp(context, productionReview);
     },
     background: [],

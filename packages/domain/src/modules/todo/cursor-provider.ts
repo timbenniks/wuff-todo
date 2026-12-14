@@ -1,40 +1,16 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  randomBytes,
-} from "node:crypto";
 import { AppError } from "@wuff/contracts";
+import { openCredential, sealCredential } from "../../platform/credentials";
 
-function encryptionKey() {
-  const key = process.env.CURSOR_TOKEN_SECRET;
-  if (!key || key.length < 32)
-    throw new AppError(
-      "cursor_unconfigured",
-      "Cursor credential encryption is not configured.",
-      503,
-    );
-  return createHash("sha256").update(key).digest();
-}
-export function sealCursorKey(value: string) {
-  const iv = randomBytes(12),
-    cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  const bytes = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), bytes]).toString("base64url");
-}
-export function openCursorKey(value: string) {
-  const bytes = Buffer.from(value, "base64url"),
-    cipher = createDecipheriv(
-      "aes-256-gcm",
-      encryptionKey(),
-      bytes.subarray(0, 12),
-    );
-  cipher.setAuthTag(bytes.subarray(12, 28));
-  return Buffer.concat([
-    cipher.update(bytes.subarray(28)),
-    cipher.final(),
-  ]).toString("utf8");
-}
+const cursorKey = {
+  env: "CURSOR_TOKEN_SECRET",
+  code: "cursor_unconfigured",
+  message: "Cursor credential encryption is not configured.",
+  minLength: 32,
+};
+export const sealCursorKey = (value: string) =>
+  sealCredential(cursorKey, value);
+export const openCursorKey = (value: string) =>
+  openCredential(cursorKey, value);
 export class CursorError extends AppError {
   constructor(public providerStatus: number) {
     super(

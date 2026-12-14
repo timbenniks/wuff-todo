@@ -171,7 +171,7 @@ All under existing `/api/v1/mission-control`. Each maps to one domain function i
    users vs verification), confirm ChatGPT-created files are visible to Wuff,
    `sha256Checksum` availability, webhook latency for moves and Sheet edits.
    Output: decision note appended here. **Needs Tim:** provisioning.
-1. **Google connection:** shared credential helper extraction, account/state
+1. **Google connection** _(in progress: `codex/mission-google-connection`)_: shared credential helper extraction, account/state
    tables, OAuth routes, settings page, status/disconnect API+MCP, revocation.
 2. **Collections + Drive index:** collection binding and folder creation, files
    table, watch channel, webhook, `changes.list` worker, daily renewal, needs
